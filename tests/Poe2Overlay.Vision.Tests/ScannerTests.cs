@@ -171,10 +171,8 @@ public class RealInventoryTests
 
 public class TierAndStackTests
 {
-    [Fact]
-    public async Task Reads_tier_numerals_and_lone_stack_digits_on_a_real_inventory()
+    private static async Task<List<IconCandidate>> CandidatesAsync(string dir)
     {
-        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         // icon families shared by Greater / Perfect versions, as the real library builds them
         var families = new Dictionary<string, string[]>
         {
@@ -183,6 +181,9 @@ public class TierAndStackTests
             ["Regal Orb"] = ["Regal Orb", "Greater Regal Orb", "Perfect Regal Orb"],
             ["Orb of Transmutation"] = ["Orb of Transmutation", "Greater Orb of Transmutation", "Perfect Orb of Transmutation"],
             ["Orb of Augmentation"] = ["Orb of Augmentation", "Greater Orb of Augmentation", "Perfect Orb of Augmentation"],
+            ["Uncut Skill Gem"] = Levels("Uncut Skill Gem"),
+            ["Uncut Support Gem"] = Levels("Uncut Support Gem"),
+            ["Uncut Spirit Gem"] = Levels("Uncut Spirit Gem"),
         };
         var candidates = new List<IconCandidate>();
         foreach (var file in Directory.GetFiles(Path.Combine(dir, "icons"), "*.png"))
@@ -191,6 +192,49 @@ public class TierAndStackTests
             var tiers = families.TryGetValue(name, out var f) ? IconLibrary.TiersOf(f.Select(n => (n, n))) : null;
             candidates.Add(new IconCandidate(name, name, file, tiers is not null, IconFeature.FromIcon(await ImageCodec.LoadAsync(file)), tiers));
         }
+        return candidates;
+    }
+
+    private static string[] Levels(string gem) => Enumerable.Range(1, 20).Select(l => $"{gem} (Level {l})").ToArray();
+
+    [Theory]
+    [InlineData("XX", 20)]
+    [InlineData("XVIII", 18)]
+    [InlineData("XIV", 14)]
+    [InlineData("IX", 9)]
+    [InlineData("III", 3)]
+    [InlineData("VV", -1)]
+    public void Roman_numerals(string text, int value) => Assert.Equal(value, TierNumeralReader.Roman(text));
+
+    [Fact]
+    public async Task Reads_gem_levels_and_currency_tiers_on_a_real_inventory()
+    {
+        var found = await ScanAsync("real-inventory-gems-1080p.png");
+        Assert.Equal(("Uncut Skill Gem (Level 20)", 1), found[(10, 0)]);
+        Assert.Equal(("Uncut Skill Gem (Level 18)", 1), found[(6, 0)]);
+        Assert.Equal(("Uncut Skill Gem (Level 17)", 1), found[(5, 0)]);
+        Assert.Equal(("Uncut Support Gem (Level 5)", 1), found[(9, 4)]);
+        Assert.Equal(("Perfect Orb of Transmutation", 1), found[(4, 0)]);
+        Assert.Equal(("Greater Chaos Orb", 2), found[(3, 0)]);
+        Assert.Equal(("Chaos Orb", 10), found[(1, 2)]);
+    }
+
+    private async Task<Dictionary<(int, int), (string, int)>> ScanAsync(string fixture)
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var candidates = await CandidatesAsync(dir);
+        var image = await ImageCodec.LoadAsync(Path.Combine(dir, fixture));
+        var grid = new GridSpec(1269.75, 590, 52.75, 52.6, 12, 5);
+        var cells = new InventoryScanner().Scan(image, grid, IconLibrary.FromCandidates(candidates));
+        await new StackCountReader().ReadAsync(image, grid, cells);
+        return cells.Where(c => c.Item is not null).ToDictionary(c => (c.Column, c.Row), c => (c.Resolved.RefName, c.StackSize));
+    }
+
+    [Fact]
+    public async Task Reads_tier_numerals_and_lone_stack_digits_on_a_real_inventory()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var candidates = await CandidatesAsync(dir);
         var image = await ImageCodec.LoadAsync(Path.Combine(dir, "real-inventory-tiers-1080p.png"));
         var grid = new GridSpec(1269.75, 590, 52.75, 52.6, 12, 5);
 

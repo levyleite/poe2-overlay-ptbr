@@ -36,8 +36,8 @@ public sealed record CellMatch(int Column, int Row, bool Empty, IconCandidate? I
 {
     public int StackSize { get; set; } = 1;
 
-    /// <summary>Strokes of the tier numeral ("II" = 2), when the icon is shared by Greater/Perfect versions.</summary>
-    public int? TierBars { get; set; }
+    /// <summary>Roman numeral painted on the cell ("II" = 2, "XX" = 20) when the icon is shared (tiers, gem levels).</summary>
+    public int? Numeral { get; set; }
 
     /// <summary>The item after reading the tier numeral (falls back to the icon's cheapest item).</summary>
     public (string RefName, string LocalName, bool Ambiguous) Resolved
@@ -45,7 +45,8 @@ public sealed record CellMatch(int Column, int Row, bool Empty, IconCandidate? I
         get
         {
             if (Item is null) return ("", "", false);
-            if (Item.Tiers is { } tiers && TierBars is { } bars && bars >= 0)
+            if (Item.Tiers is { } tiers && Numeral is { } bars && bars >= 0)
+            // (bars = numeral value; for currency 0 / 2 / 3)
             {
                 // an unreadable or missing numeral means the plain item; never guess the expensive one
                 if (tiers.TryGetValue(bars, out var t)) return (t.RefName, t.LocalName, false);
@@ -66,6 +67,10 @@ public sealed class InventoryScanner
     public double MinMargin { get; init; } = 0.08;
     public double MinScore { get; init; } = 0.62;
     public double WeakMargin { get; init; } = 0.14;
+
+    /// <summary>A big numeral ("XVIII") covers part of the icon: a low score is still accepted with a huge lead.</summary>
+    public double CoveredScore { get; init; } = 0.55;
+    public double CoveredMargin { get; init; } = 0.22;
 
     /// <summary>The game draws icons a bit smaller than the cell; each cell is compared at these centred crop scales.</summary>
     public double[] CropScales { get; init; } = [1.0, 0.94, 0.88];
@@ -101,9 +106,10 @@ public sealed class InventoryScanner
             }
             var margin = bestScore - second;
             var accepted = best is not null &&
-                           (bestScore >= StrongScore && margin >= MinMargin || bestScore >= MinScore && margin >= WeakMargin);
+                           (bestScore >= StrongScore && margin >= MinMargin || bestScore >= MinScore && margin >= WeakMargin
+                             || bestScore >= CoveredScore && margin >= CoveredMargin);
             var match = new CellMatch(col, row, false, accepted ? best : null, bestScore, second);
-            if (match.Item?.Tiers is not null) match.TierBars = TierNumeralReader.CountBars(gridImage.Crop(cellRect));
+            if (match.Item?.Tiers is not null) match.Numeral = TierNumeralReader.Read(gridImage.Crop(cellRect));
             result[i] = match;
         });
         return result;

@@ -76,6 +76,15 @@ public sealed class IconLibrary
         var list = items.DistinctBy(i => i.RefName).ToList();
         if (list.Count < 2) return null;
         var map = new Dictionary<int, (string, string)>();
+
+        // uncut gems: "Uncut Skill Gem (Level 20)" ... the level is painted as a numeral ("XX")
+        var levels = list.Select(i => (Item: i, M: System.Text.RegularExpressions.Regex.Match(i.RefName, @"\(Level (\d+)\)$"))).ToList();
+        if (levels.All(l => l.M.Success))
+        {
+            foreach (var l in levels) map.TryAdd(int.Parse(l.M.Groups[1].Value), l.Item);
+            return map;
+        }
+
         foreach (var it in list)
         {
             var tier = it.RefName.StartsWith("Greater ", StringComparison.Ordinal) ? 2

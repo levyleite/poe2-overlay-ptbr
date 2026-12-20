@@ -107,7 +107,7 @@ static async Task<int> Scan(string[] a)
     var val = InventoryPricer.Price(cells, book);
     Console.WriteLine($"scan {scanMs} ms + OCR {sw.ElapsedMilliseconds - scanMs} ms");
     foreach (var c in cells.Where(c => !c.Empty))
-        Console.WriteLine($"  ({c.Column,2},{c.Row}) {(c.Item is null ? "?" : c.Resolved.RefName),-32} x{c.StackSize,-4} {c.Score:0.00}/{c.SecondScore:0.00}{(c.TierBars is { } tb ? $"  [traços: {tb}]" : "")}");
+        Console.WriteLine($"  ({c.Column,2},{c.Row}) {(c.Item is null ? "?" : c.Resolved.RefName),-32} x{c.StackSize,-4} {c.Score:0.00}/{c.SecondScore:0.00}{(c.Numeral is { } tb ? $"  [numeral: {tb}]" : "")}");
     Console.WriteLine($"total: {val.TotalText} · {val.Labels.Count} itens · {val.Unrecognized} não reconhecidos");
     return 0;
 }
