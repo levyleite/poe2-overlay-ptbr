@@ -6,7 +6,9 @@ using Poe2Overlay.Pricing;
 namespace Poe2Overlay.Vision;
 
 /// <param name="Ambiguous">Several items share this icon (e.g. Exalted / Greater / Perfect): the cheapest is used.</param>
-public sealed record IconCandidate(string RefName, string LocalName, string IconUrl, bool Ambiguous, IconFeature Feature);
+/// <param name="Tiers">For Exalted / Greater / Perfect style groups: item by the number of "I" strokes painted on the cell.</param>
+public sealed record IconCandidate(string RefName, string LocalName, string IconUrl, bool Ambiguous, IconFeature Feature,
+                                   IReadOnlyDictionary<int, (string RefName, string LocalName)>? Tiers = null);
 
 /// <summary>
 /// Icons of 1×1 stackable items that have a price, downloaded once from the official CDN
@@ -50,7 +52,8 @@ public sealed class IconLibrary
                     Interlocked.Increment(ref downloaded);
                 }
                 var icon = await ImageCodec.LoadAsync(path);
-                return new IconCandidate(pick.Entry.RefName, pick.Entry.Name, g.Key, distinctNames > 1, IconFeature.FromIcon(icon));
+                return new IconCandidate(pick.Entry.RefName, pick.Entry.Name, g.Key, distinctNames > 1, IconFeature.FromIcon(icon),
+                                         TiersOf(g.Select(x => (x.Entry.RefName, x.Entry.Name))));
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested
                                        || ex is System.Runtime.InteropServices.COMException)
@@ -65,6 +68,23 @@ public sealed class IconLibrary
             if (c is not null) candidates.Add(c);
         progress?.Report($"ícones: {candidates.Count} ({downloaded} baixados agora)");
         return new IconLibrary(candidates);
+    }
+
+    /// <summary>"X", "Greater X", "Perfect X" (and "Lesser X") sharing one icon → strokes 0 / 2 / 3 (/ 1).</summary>
+    internal static IReadOnlyDictionary<int, (string, string)>? TiersOf(IEnumerable<(string RefName, string LocalName)> items)
+    {
+        var list = items.DistinctBy(i => i.RefName).ToList();
+        if (list.Count < 2) return null;
+        var map = new Dictionary<int, (string, string)>();
+        foreach (var it in list)
+        {
+            var tier = it.RefName.StartsWith("Greater ", StringComparison.Ordinal) ? 2
+                     : it.RefName.StartsWith("Perfect ", StringComparison.Ordinal) ? 3
+                     : it.RefName.StartsWith("Lesser ", StringComparison.Ordinal) ? 1
+                     : 0;
+            if (!map.TryAdd(tier, it)) return null; // two plain names share an icon: not a tier family
+        }
+        return map.ContainsKey(0) || map.Count >= 2 ? map : null;
     }
 
     /// <summary>For tests: a library from already-built candidates.</summary>

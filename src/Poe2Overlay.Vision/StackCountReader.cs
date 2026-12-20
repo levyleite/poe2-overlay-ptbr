@@ -37,8 +37,10 @@ public sealed partial class StackCountReader
         {
             var cell = grid.CellInImage(c.Column, c.Row);
             var crop = gridImage.Crop(new PixelRect(cell.X - 1, cell.Y - 1, (int)Math.Round(cell.Width * CropWidth), (int)Math.Round(cell.Height * CropHeight)));
-            var digits = ExtractDigits(crop, out var digitCount);
+            var digits = ExtractDigits(crop, out var digitCount, out var signatures);
             if (digits is null) continue; // no number drawn: stack of 1 (or not stackable)
+            // the game always uses the same font: compare each glyph with known digits first (OCR misses lone digits)
+            if (DigitTemplates.TryRead(signatures, out var known)) { c.StackSize = known; continue; }
             var big = Upscale(digits, Scale);
             if (TryParseCount(await RecognizeAsync(Pad(big, 30)), digitCount, out var n)) { c.StackSize = n; continue; }
             // Windows OCR often skips a lone digit; three copies side by side ("3  3  3") are read reliably.
@@ -103,9 +105,12 @@ public sealed partial class StackCountReader
     /// connected blobs; a digit is a blob of digit height whose top is near the top of the cell, and the number is
     /// the chain of such blobs starting at the left edge. Returns black-on-white glyphs, or null if there is no number.
     /// </summary>
-    internal static PixelImage? ExtractDigits(PixelImage src, out int digitCount)
+    internal static PixelImage? ExtractDigits(PixelImage src, out int digitCount) => ExtractDigits(src, out digitCount, out _);
+
+    internal static PixelImage? ExtractDigits(PixelImage src, out int digitCount, out List<string> signatures)
     {
         digitCount = 0;
+        signatures = [];
         int w = src.Width, h = src.Height;
         var on = new bool[w * h];
         for (var i = 0; i < on.Length; i++)
@@ -158,6 +163,7 @@ public sealed partial class StackCountReader
         }
         if (chain.Count == 0) return null;
         digitCount = chain.Count;
+        foreach (var b in chain) signatures.Add(DigitTemplates.Signature(b.Pixels, w, b.X0, b.X1, b.Y0, b.Y1));
 
         int cx0 = chain.Min(b => b.X0) - 2, cx1 = chain.Max(b => b.X1) + 2, cy0 = chain.Min(b => b.Y0) - 2, cy1 = chain.Max(b => b.Y1) + 2;
         int ow = cx1 - cx0 + 1, oh = cy1 - cy0 + 1;

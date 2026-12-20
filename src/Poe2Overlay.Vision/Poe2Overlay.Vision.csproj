@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Poe2Overlay.Vision.Tests" />
+    <InternalsVisibleTo Include="poe2ov" />
   </ItemGroup>
 </Project>

@@ -168,3 +168,52 @@ public class RealInventoryTests
         Assert.True(found.Count == expected.Count, "falso positivo: " + string.Join("; ", extra));
     }
 }
+
+public class TierAndStackTests
+{
+    [Fact]
+    public async Task Reads_tier_numerals_and_lone_stack_digits_on_a_real_inventory()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        // icon families shared by Greater / Perfect versions, as the real library builds them
+        var families = new Dictionary<string, string[]>
+        {
+            ["Exalted Orb"] = ["Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb"],
+            ["Chaos Orb"] = ["Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb"],
+            ["Regal Orb"] = ["Regal Orb", "Greater Regal Orb", "Perfect Regal Orb"],
+            ["Orb of Transmutation"] = ["Orb of Transmutation", "Greater Orb of Transmutation", "Perfect Orb of Transmutation"],
+            ["Orb of Augmentation"] = ["Orb of Augmentation", "Greater Orb of Augmentation", "Perfect Orb of Augmentation"],
+        };
+        var candidates = new List<IconCandidate>();
+        foreach (var file in Directory.GetFiles(Path.Combine(dir, "icons"), "*.png"))
+        {
+            var name = Path.GetFileNameWithoutExtension(file).Replace('_', ' ');
+            var tiers = families.TryGetValue(name, out var f) ? IconLibrary.TiersOf(f.Select(n => (n, n))) : null;
+            candidates.Add(new IconCandidate(name, name, file, tiers is not null, IconFeature.FromIcon(await ImageCodec.LoadAsync(file)), tiers));
+        }
+        var image = await ImageCodec.LoadAsync(Path.Combine(dir, "real-inventory-tiers-1080p.png"));
+        var grid = new GridSpec(1269.75, 590, 52.75, 52.6, 12, 5);
+
+        var cells = new InventoryScanner().Scan(image, grid, IconLibrary.FromCandidates(candidates));
+        await new StackCountReader().ReadAsync(image, grid, cells);
+        var found = cells.Where(c => c.Item is not null).ToDictionary(c => (c.Column, c.Row), c => (c.Resolved.RefName, c.StackSize));
+
+        var expected = new Dictionary<(int, int), (string, int)>
+        {
+            [(0, 0)] = ("Scroll of Wisdom", 23),
+            [(3, 1)] = ("Greater Orb of Transmutation", 4),
+            [(7, 1)] = ("Perfect Exalted Orb", 1),
+            [(4, 2)] = ("Greater Orb of Augmentation", 5),
+            [(0, 3)] = ("Regal Orb", 13),
+            [(3, 3)] = ("Chaos Orb", 5),
+            [(0, 4)] = ("Blacksmiths Whetstone", 8),
+            [(1, 4)] = ("Verisium", 671),
+            [(5, 4)] = ("Exalted Orb", 5),
+        };
+        foreach (var (pos, want) in expected)
+        {
+            Assert.True(found.TryGetValue(pos, out var got), $"{pos}: esperado {want}, não reconhecido");
+            Assert.Equal(want, got);
+        }
+    }
+}

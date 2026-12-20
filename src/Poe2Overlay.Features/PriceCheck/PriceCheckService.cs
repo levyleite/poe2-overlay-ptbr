@@ -44,7 +44,7 @@ public sealed class PriceCheckService
         var result = item.Rarity switch
         {
             ItemRarity.Unique => CheckUnique(item, index, book),
-            ItemRarity.Rare => new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, item.BaseType, Detail: "Item raro: preço por busca no trade (opcional) chega no M1.5."),
+            ItemRarity.Rare => new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, item.BaseType, Detail: "Item raro: cada um é diferente, então o preço vem de itens parecidos à venda no trade. Isso chega na próxima versão."),
             ItemRarity.Magic => CheckMagic(item, index),
             _ => CheckStackable(item, index, book),
         };

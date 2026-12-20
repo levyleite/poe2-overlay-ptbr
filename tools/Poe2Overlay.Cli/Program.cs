@@ -21,6 +21,7 @@ switch (args.FirstOrDefault()?.ToLowerInvariant())
     case "price" when args.Length >= 2: return await Price(args[1]);
     case "scan" when args.Length >= 6: return await Scan(args);
     case "runeshape" when args.Length >= 6: return await Runeshape(args);
+    case "digits" when args.Length >= 6: return await Digits(args);
     case "ocr" when args.Length >= 2: return await Ocr(args[1], args.Length >= 3 ? args[2] : "pt-BR");
     default:
         Console.WriteLine("uso: poe2ov leagues | price <arquivo.txt|-> | ocr <imagem.png> [idioma] | scan <print.png> <left> <top> <cellW> <cellH> [cols rows] | runeshape <print.png> <x> <y> <w> <h>");
@@ -104,7 +105,7 @@ static async Task<int> Scan(string[] a)
     var val = InventoryPricer.Price(cells, book);
     Console.WriteLine($"scan {scanMs} ms + OCR {sw.ElapsedMilliseconds - scanMs} ms");
     foreach (var c in cells.Where(c => !c.Empty))
-        Console.WriteLine($"  ({c.Column,2},{c.Row}) {(c.Item?.RefName ?? "?"),-32} x{c.StackSize,-4} {c.Score:0.00}/{c.SecondScore:0.00}");
+        Console.WriteLine($"  ({c.Column,2},{c.Row}) {(c.Item is null ? "?" : c.Resolved.RefName),-32} x{c.StackSize,-4} {c.Score:0.00}/{c.SecondScore:0.00}{(c.TierBars is { } tb ? $"  [traços: {tb}]" : "")}");
     Console.WriteLine($"total: {val.TotalText} · {val.Labels.Count} itens · {val.Unrecognized} não reconhecidos");
     return 0;
 }
@@ -124,6 +125,24 @@ static async Task<int> Runeshape(string[] a)
     {
         var total = l.TotalDivine is { } t ? Poe2Overlay.Pricing.PriceFormatter.Format(t, book.ExaltedPerDivine) : "sem preço";
         Console.WriteLine($"  {(l.IsBest ? "★" : " ")} y={l.Top,3}-{l.Bottom,-3} {l.Quantity}x {l.Name ?? "?"} ({l.Similarity:0.00}) = {total}   [ocr: {l.RawText}]");
+    }
+    return 0;
+}
+
+// Glyph signatures of the stack numbers in a screenshot (to build DigitTemplates).
+static async Task<int> Digits(string[] a)
+{
+    double D(int i) => double.Parse(a[i], CultureInfo.InvariantCulture);
+    var grid = new GridSpec(D(2), D(3), D(4), D(5), 12, 5);
+    var image = (await ImageCodec.LoadAsync(a[1])).Crop(grid.Bounds);
+    for (var row = 0; row < grid.Rows; row++)
+    for (var col = 0; col < grid.Columns; col++)
+    {
+        var cell = grid.CellInImage(col, row);
+        var crop = image.Crop(new Poe2Overlay.Core.Capture.PixelRect(cell.X - 1, cell.Y - 1,
+            (int)Math.Round(cell.Width * StackCountReader.CropWidth), (int)Math.Round(cell.Height * StackCountReader.CropHeight)));
+        if (StackCountReader.ExtractDigits(crop, out var n, out var sigs) is null) continue;
+        Console.WriteLine($"{col},{row}\t{string.Join(" ", sigs)}");
     }
     return 0;
 }

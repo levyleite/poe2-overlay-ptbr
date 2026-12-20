@@ -35,6 +35,25 @@ public sealed record GridSpec(double Left, double Top, double CellWidth, double 
 public sealed record CellMatch(int Column, int Row, bool Empty, IconCandidate? Item, double Score, double SecondScore)
 {
     public int StackSize { get; set; } = 1;
+
+    /// <summary>Strokes of the tier numeral ("II" = 2), when the icon is shared by Greater/Perfect versions.</summary>
+    public int? TierBars { get; set; }
+
+    /// <summary>The item after reading the tier numeral (falls back to the icon's cheapest item).</summary>
+    public (string RefName, string LocalName, bool Ambiguous) Resolved
+    {
+        get
+        {
+            if (Item is null) return ("", "", false);
+            if (Item.Tiers is { } tiers && TierBars is { } bars && bars >= 0)
+            {
+                // an unreadable or missing numeral means the plain item; never guess the expensive one
+                if (tiers.TryGetValue(bars, out var t)) return (t.RefName, t.LocalName, false);
+                if (bars <= 1 && tiers.TryGetValue(0, out var plain)) return (plain.RefName, plain.LocalName, false);
+            }
+            return (Item.RefName, Item.LocalName, Item.Ambiguous);
+        }
+    }
 }
 
 public sealed class InventoryScanner
@@ -83,7 +102,9 @@ public sealed class InventoryScanner
             var margin = bestScore - second;
             var accepted = best is not null &&
                            (bestScore >= StrongScore && margin >= MinMargin || bestScore >= MinScore && margin >= WeakMargin);
-            result[i] = new CellMatch(col, row, false, accepted ? best : null, bestScore, second);
+            var match = new CellMatch(col, row, false, accepted ? best : null, bestScore, second);
+            if (match.Item?.Tiers is not null) match.TierBars = TierNumeralReader.CountBars(gridImage.Crop(cellRect));
+            result[i] = match;
         });
         return result;
     }

@@ -6,7 +6,7 @@ $base = "https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/$Ref/renderer
 $dest = Join-Path $PSScriptRoot "..\src\Poe2Overlay.Data\ee2"
 foreach ($lang in "pt", "en") {
     New-Item -ItemType Directory -Force (Join-Path $dest $lang) | Out-Null
-    foreach ($file in "items.ndjson", "client_strings.js") {
+    foreach ($file in "items.ndjson", "client_strings.js", "stats.ndjson") {
         $out = Join-Path $dest "$lang\$file"
         Invoke-WebRequest -UseBasicParsing "$base/$lang/$file" -OutFile "$out.tmp"
         if ((Get-Item "$out.tmp").Length -lt 1000) { throw "$lang/$file looks empty; not replacing." }
