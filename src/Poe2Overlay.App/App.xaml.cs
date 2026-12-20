@@ -75,7 +75,7 @@ public partial class App : Application
             _data = OverlayData.Load();
             ApplyDefaultInventoryGrid();
             _prices = new PriceStore(_settings);
-            var priceCheck = new PriceCheckService(_data.Parser, _data.Indexes, () => _prices.Current);
+            var priceCheck = new PriceCheckService(_data.Parser, _data.Indexes, () => _prices.Current, _data.Stats);
             _overlay = new OverlayWindow();
             new WindowInteropHelper(_overlay).EnsureHandle();
             _gridOverlay = new GridOverlayWindow();

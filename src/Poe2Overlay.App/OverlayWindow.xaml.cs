@@ -54,6 +54,7 @@ public partial class OverlayWindow : Window
         if (priced)
         {
             var unit = r.UnitDivine!.Value;
+            UnitLabel.Text = r.PriceLabel ?? "UNIDADE";
             SetPrice(unit, exaltedPerDivine, UnitText, UnitIcon, UnitCurrency, icons);
             var hasStack = r.StackSize > 1;
             StackLabel.Visibility = StackRow.Visibility = hasStack ? Visibility.Visible : Visibility.Collapsed;

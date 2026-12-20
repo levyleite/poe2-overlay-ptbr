@@ -3,6 +3,7 @@ using Poe2Overlay.Core.Capture;
 using Poe2Overlay.Core.Input;
 using Poe2Overlay.Features;
 using Poe2Overlay.Features.PriceCheck;
+using Poe2Overlay.Pricing;
 using Poe2Overlay.Vision;
 
 namespace Poe2Overlay.App;
@@ -26,6 +27,7 @@ internal sealed class HotkeyRouter
     private readonly Func<IconLibrary?> _icons;
     private readonly Func<ItemIcons?> _itemIcons;
     private readonly HttpClient _http;
+    private readonly TradeClient _trade;
     private readonly Action<string> _notify;
     private readonly InventoryScanner _scanner = new();
     private StackCountReader? _stackReader;
@@ -47,6 +49,7 @@ internal sealed class HotkeyRouter
         _icons = icons;
         _itemIcons = itemIcons;
         _http = http;
+        _trade = new TradeClient(http);
         _notify = notify;
         _ui = ui;
     }
@@ -196,6 +199,7 @@ internal sealed class HotkeyRouter
             var result = _priceCheck.Check(capture.Text);
             Log.Info($"price check {capture.ElapsedMs} ms: {result.Status} \"{result.Title}\" → {result.EnglishName} = {result.UnitPrice}");
             Show(result, cursor, $"{capture.ElapsedMs} ms");
+            if (result.Trade is not null) await PriceRareAsync(result, cursor, capture.ElapsedMs);
         }
         catch (Exception ex)
         {
@@ -223,6 +227,31 @@ internal sealed class HotkeyRouter
             book?.ExaltedPerDivine ?? 0, icon, icons));
         if (icon is null && icons is not null && result.EnglishName is not null)
             _ = FetchIconLaterAsync(icons, result.EnglishName, cursor);
+    }
+
+    /// <summary>
+    /// Rare item: one search on the official trade site for similar items (web only, never the game), then the
+    /// tooltip is updated in place if it is still the one on screen.
+    /// </summary>
+    private async Task PriceRareAsync(PriceCheckResult pending, ScreenPoint cursor, long captureMs)
+    {
+        var book = _prices.Current;
+        if (book is null || pending.Trade is null) return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        PriceCheckResult final;
+        try
+        {
+            var estimate = await _trade.EstimateAsync(pending.Trade, book.League, book);
+            final = PriceCheckService.WithTradeEstimate(pending, estimate, book);
+            Log.Info($"trade: {pending.EnglishName} → {estimate.Total} anúncios, típico {estimate.Typical:0.####} div, {estimate.ModsUsed}/{estimate.ModsSearched} mods ({sw.ElapsedMilliseconds} ms) {estimate.SearchUrl}");
+        }
+        catch (TradeBusyException ex) { final = pending with { Detail = ex.Message, Trade = null }; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            Log.Error("trade", ex);
+            final = pending with { Status = PriceCheckStatus.Error, Detail = "Não consegui consultar o site de trade agora.", Trade = null };
+        }
+        if (_overlay.Anchor == cursor) Show(final, cursor, $"{captureMs} ms + trade {sw.ElapsedMilliseconds} ms");
     }
 
     /// <summary>Uniques are not in the scanner's cache: download the icon once and add it to the open tooltip.</summary>

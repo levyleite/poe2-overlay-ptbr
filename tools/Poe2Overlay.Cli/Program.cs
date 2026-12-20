@@ -1,3 +1,4 @@
+using Poe2Overlay.Pricing;
 ﻿using System.Diagnostics;
 using System.Text;
 using Poe2Overlay.Features;
@@ -22,6 +23,7 @@ switch (args.FirstOrDefault()?.ToLowerInvariant())
     case "scan" when args.Length >= 6: return await Scan(args);
     case "runeshape" when args.Length >= 6: return await Runeshape(args);
     case "digits" when args.Length >= 6: return await Digits(args);
+    case "rare" when args.Length >= 2: return await Rare(args);
     case "ocr" when args.Length >= 2: return await Ocr(args[1], args.Length >= 3 ? args[2] : "pt-BR");
     default:
         Console.WriteLine("uso: poe2ov leagues | price <arquivo.txt|-> | ocr <imagem.png> [idioma] | scan <print.png> <left> <top> <cellW> <cellH> [cols rows] | runeshape <print.png> <x> <y> <w> <h>");
@@ -144,5 +146,30 @@ static async Task<int> Digits(string[] a)
         if (StackCountReader.ExtractDigits(crop, out var n, out var sigs) is null) continue;
         Console.WriteLine($"{col},{row}\t{string.Join(" ", sigs)}");
     }
+    return 0;
+}
+
+// Rare item from a clipboard text file: recognized mods, trade search, estimate.
+static async Task<int> Rare(string[] a)
+{
+    var text = a[1] == "-" ? Console.In.ReadToEnd() : File.ReadAllText(a[1]);
+    var settings = AppSettings.LoadOrCreate();
+    var data = OverlayData.Load();
+    using var store = new PriceStore(settings);
+    var book = await store.RefreshAsync();
+    var service = new Poe2Overlay.Features.PriceCheck.PriceCheckService(data.Parser, data.Indexes, () => book, data.Stats);
+    var r = service.Check(text);
+    Console.WriteLine($"{r.Status} {r.Title} → {r.EnglishName} · {r.Detail}");
+    if (r.Trade is null) return 1;
+    foreach (var m in r.Trade.Mods) Console.WriteLine($"  {m.Kind,-9} {m.TradeId,-28} {m.Value,8} {m.Line}");
+    Console.WriteLine($"  linhas não reconhecidas: {r.Trade.UnrecognizedLines}");
+    using var http = PoeNinjaClient.CreateHttpClient(settings.UserAgent);
+    var sw = Stopwatch.StartNew();
+    var e = await new TradeClient(http).EstimateAsync(r.Trade, book.League, book);
+    var final = Poe2Overlay.Features.PriceCheck.PriceCheckService.WithTradeEstimate(r, e, book);
+    Console.WriteLine($"trade {sw.ElapsedMilliseconds} ms: {e.Total} anúncios, {e.ModsUsed}/{e.ModsSearched} mods");
+    Console.WriteLine("  preços: " + string.Join("  ", e.PricesDivine.Select(p => PriceFormatter.Format(p, book.ExaltedPerDivine))));
+    Console.WriteLine($"  → {final.PriceLabel} {(final.UnitDivine is { } u ? PriceFormatter.Format(u, book.ExaltedPerDivine) : "-")} · {final.Detail}");
+    Console.WriteLine("  " + e.SearchUrl);
     return 0;
 }

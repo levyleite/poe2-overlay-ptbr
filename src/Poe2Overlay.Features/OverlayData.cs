@@ -12,6 +12,9 @@ public sealed class OverlayData
     public required ItemTextParser Parser { get; init; }
     public required IReadOnlyList<ItemNameIndex> Indexes { get; init; }
 
+    /// <summary>Modifier text → trade stat id, per client language (for rare items).</summary>
+    public IReadOnlyList<Domain.Trade.StatIndex> Stats { get; init; } = [];
+
     public static string DefaultDirectory => Path.Combine(AppContext.BaseDirectory, "data", "ee2");
 
     public static OverlayData Load(string? directory = null)
@@ -19,14 +22,17 @@ public sealed class OverlayData
         directory ??= DefaultDirectory;
         var strings = new List<ClientStrings>();
         var indexes = new List<ItemNameIndex>();
+        var stats = new List<Domain.Trade.StatIndex>();
         foreach (var lang in Languages)
         {
             var dir = Path.Combine(directory, lang);
             if (!Directory.Exists(dir)) continue;
             strings.Add(ClientStrings.Load(lang, Path.Combine(dir, "client_strings.js")));
             indexes.Add(ItemNameIndex.Load(lang, Path.Combine(dir, "items.ndjson")));
+            var statsFile = Path.Combine(dir, "stats.ndjson");
+            if (File.Exists(statsFile)) stats.Add(Domain.Trade.StatIndex.Load(lang, statsFile));
         }
         if (strings.Count == 0) throw new DirectoryNotFoundException($"Dados do EE2 não encontrados em {directory}. Rode tools/sync-ee2-data.ps1.");
-        return new OverlayData { Parser = new ItemTextParser(strings), Indexes = indexes };
+        return new OverlayData { Parser = new ItemTextParser(strings), Indexes = indexes, Stats = stats };
     }
 }

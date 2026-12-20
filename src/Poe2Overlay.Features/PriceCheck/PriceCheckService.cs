@@ -1,4 +1,5 @@
 using Poe2Overlay.Domain.Items;
+using Poe2Overlay.Domain.Trade;
 using Poe2Overlay.Domain.Translation;
 using Poe2Overlay.Pricing;
 
@@ -15,7 +16,9 @@ public sealed record PriceCheckResult(
     int StackSize = 1,
     string? Detail = null,
     double? UnitDivine = null,
-    ItemRarity Rarity = ItemRarity.Unknown);
+    ItemRarity Rarity = ItemRarity.Unknown,
+    string? PriceLabel = null,
+    RareQuery? Trade = null);
 
 /// <summary>Clipboard text → parsed item → English name → poe.ninja price.</summary>
 public sealed class PriceCheckService
@@ -23,12 +26,15 @@ public sealed class PriceCheckService
     private readonly ItemTextParser _parser;
     private readonly IReadOnlyDictionary<string, ItemNameIndex> _indexes;
     private readonly Func<PriceBook?> _book;
+    private readonly IReadOnlyDictionary<string, StatIndex> _stats;
 
-    public PriceCheckService(ItemTextParser parser, IEnumerable<ItemNameIndex> indexes, Func<PriceBook?> currentBook)
+    public PriceCheckService(ItemTextParser parser, IEnumerable<ItemNameIndex> indexes, Func<PriceBook?> currentBook,
+                             IEnumerable<StatIndex>? stats = null)
     {
         _parser = parser;
         _indexes = indexes.ToDictionary(i => i.Language);
         _book = currentBook;
+        _stats = (stats ?? []).ToDictionary(s => s.Language);
     }
 
     public PriceCheckResult Check(string? clipboardText)
@@ -44,7 +50,7 @@ public sealed class PriceCheckService
         var result = item.Rarity switch
         {
             ItemRarity.Unique => CheckUnique(item, index, book),
-            ItemRarity.Rare => new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, item.BaseType, Detail: "Item raro: cada um é diferente, então o preço vem de itens parecidos à venda no trade. Isso chega na próxima versão."),
+            ItemRarity.Rare => CheckRare(item, index),
             ItemRarity.Magic => CheckMagic(item, index),
             _ => CheckStackable(item, index, book),
         };
@@ -64,6 +70,77 @@ public sealed class PriceCheckService
         var detail = $"{price.ListingCount} anúncios" + (price.Variant is null ? "" : $" · variante {price.Variant}") + (price.Corrupted ? " · corrompido" : item.Corrupted ? " · preço de não corrompido" : "");
         return Priced(item, enName, price.DivineValue, book, detail);
     }
+
+    /// <summary>
+    /// Rares are all different: the price comes from similar items for sale on the trade site. This only prepares the
+    /// search (base + recognized mods); the caller runs it and fills the price with <see cref="WithTradeEstimate"/>.
+    /// </summary>
+    private PriceCheckResult CheckRare(ItemModel item, ItemNameIndex index)
+    {
+        var baseName = item.BaseType ?? item.Name;
+        var enBase = index.TryFindInNamespace(baseName, ItemNameIndex.NsItem, out var b) ? b.RefName : index.FindContainedBase(baseName)?.RefName;
+        if (enBase is null)
+            return new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, item.BaseType, Detail: "Item raro: não reconheci a base do item.");
+        if (!_stats.TryGetValue(item.Language, out var stats))
+            return new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, enBase, Detail: "Item raro: tabela de modificadores ausente.");
+
+        var context = ContextOf(item);
+        var mods = new List<ModStat>();
+        var unknown = 0;
+        foreach (var line in item.ModLines)
+        {
+            if (stats.Match(line, context) is { } m) mods.Add(m);
+            else if (LooksLikeMod(line)) unknown++;
+        }
+        var searchable = mods.Count(m => m.Kind is not (ModKind.Implicit or ModKind.Rune or ModKind.Enchant));
+        var query = new RareQuery(enBase, mods, unknown);
+        var detail = searchable == 0
+            ? "Procurando a base à venda no trade (sem modificadores reconhecidos)…"
+            : $"Procurando itens parecidos à venda no trade ({searchable} modificadores)…";
+        return new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, enBase, Detail: detail, Trade: query);
+    }
+
+    /// <summary>The rare's tooltip once the trade search answered.</summary>
+    public static PriceCheckResult WithTradeEstimate(PriceCheckResult pending, TradeEstimate e, PriceBook book)
+    {
+        if (e.Typical is not { } typical)
+            return pending with
+            {
+                Status = PriceCheckStatus.NotPriced,
+                Detail = e.Total == 0 ? "Nada parecido à venda agora. Pode ser raro de verdade, ou valer pouco." : "Anúncios sem preço reconhecido.",
+                Trade = null,
+            };
+        var similar = e.ModsSearched == 0 ? "mesma base" : $"{e.ModsUsed} de {e.ModsSearched} mods parecidos";
+        return pending with
+        {
+            Status = PriceCheckStatus.Priced,
+            UnitDivine = typical,
+            PriceLabel = "TÍPICO",
+            Detail = $"{e.Total} à venda ({similar}) · mais barato {PriceFormatter.Format(e.Cheapest ?? typical, book.ExaltedPerDivine)}",
+            Trade = null,
+        };
+    }
+
+    private static readonly string[] ArmourProps = ["Armour: ", "Evasion Rating: ", "Energy Shield: ", "Armadura: ", "Evasão: ", "Escudo de Energia: "];
+    private static readonly string[] WeaponProps = ["Physical Damage: ", "Attacks per Second: ", "Dano Físico: ", "Ataques por Segundo: "];
+    private static readonly Dictionary<string, string> ClassPtToEn = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Armaduras de Corpo"] = "Body Armours", ["Luvas"] = "Gloves", ["Botas"] = "Boots", ["Elmos"] = "Helmets",
+        ["Amuletos"] = "Amulets", ["Anéis"] = "Rings", ["Cintos"] = "Belts", ["Escudos"] = "Shields", ["Cetros"] = "Sceptres",
+        ["Cajados"] = "Staves", ["Varinhas"] = "Wands", ["Focos"] = "Foci", ["Joias"] = "Jewels", ["Frascos"] = "Flasks",
+    };
+
+    private static ItemContext ContextOf(ItemModel item)
+    {
+        var lines = item.RawText.Replace("\r", "").Split('\n');
+        var armour = lines.Any(l => ArmourProps.Any(p => l.StartsWith(p, StringComparison.Ordinal)));
+        var weapon = lines.Any(l => WeaponProps.Any(p => l.StartsWith(p, StringComparison.Ordinal)));
+        var cls = item.ItemClass is null ? null : ClassPtToEn.GetValueOrDefault(item.ItemClass, item.ItemClass);
+        return new ItemContext(armour, weapon, cls);
+    }
+
+    private static bool LooksLikeMod(string line) =>
+        line.Length > 3 && !line.StartsWith('{') && !line.Contains(": ", StringComparison.Ordinal) && line.Any(char.IsDigit);
 
     private static PriceCheckResult CheckMagic(ItemModel item, ItemNameIndex index)
     {

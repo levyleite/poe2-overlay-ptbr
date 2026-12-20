@@ -26,6 +26,18 @@ public sealed class PriceBook
     public IEnumerable<string> StackableNames => _stackables.Values.Select(p => p.Name);
     public int UniqueCount => _uniques.Values.Sum(l => l.Count);
 
+    /// <summary>Value in Divine of one unit of a trade-site currency id ("exalted", "divine", "chaos", "alch"...).</summary>
+    public double? DivinePerUnit(string tradeCurrencyId)
+    {
+        switch (tradeCurrencyId)
+        {
+            case "divine": return 1;
+            case "exalted": return ExaltedPerDivine > 0 ? 1 / ExaltedPerDivine : null;
+            case "chaos": return ChaosPerDivine > 0 ? 1 / ChaosPerDivine : null;
+        }
+        return _stackables.Values.FirstOrDefault(p => p.Id == tradeCurrencyId)?.DivineValue is { } v and > 0 ? v : null;
+    }
+
     public bool TryGetStackable(string englishName, out StackablePrice price) =>
         _stackables.TryGetValue(TextNormalizer.Normalize(englishName), out price!);
 

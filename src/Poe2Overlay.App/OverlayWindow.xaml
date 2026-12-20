@@ -44,7 +44,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="UNIDADE" Foreground="{StaticResource Faint}" FontSize="10" FontWeight="SemiBold"
+                        <TextBlock x:Name="UnitLabel" Text="UNIDADE" Foreground="{StaticResource Faint}" FontSize="10" FontWeight="SemiBold"
                                    VerticalAlignment="Center" Margin="0,0,18,0" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock x:Name="UnitText" FontFamily="{StaticResource NumberFont}" FontSize="21" FontWeight="SemiBold"

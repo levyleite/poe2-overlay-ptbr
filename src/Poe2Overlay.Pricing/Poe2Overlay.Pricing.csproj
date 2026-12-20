@@ -3,6 +3,9 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Poe2Overlay.Pricing.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Poe2Overlay.Domain\Poe2Overlay.Domain.csproj" />
   </ItemGroup>
 </Project>
