@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+artifacts/
+# screenshots of the user's own game sessions stay local
+prints/
+.mcp.json
+.claude/
+.env
+.env.*

@@ -1,0 +1,9 @@
+Classe do Item: Itens Empilháveis
+Raridade: Moeda
+Orbe Exaltado
+--------
+Tamanho da Pilha: 12/20
+--------
+Aumenta um item Raro com um novo modificador aleatório
+--------
+Clique com o botão direito neste item e depois clique com o botão esquerdo em um item Raro para aplicá-lo.

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Poe2Overlay.Data\ee2-data.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon); WinForms namespaces are not imported globally. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Poe2Overlay</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- WPF reads DPI awareness from the manifest; the WinForms analyzer warning does not apply. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Poe2Overlay.Core\Poe2Overlay.Core.csproj" />
+    <ProjectReference Include="..\Poe2Overlay.Features\Poe2Overlay.Features.csproj" />
+    <ProjectReference Include="..\Poe2Overlay.Vision\Poe2Overlay.Vision.csproj" />
+  </ItemGroup>
+</Project>

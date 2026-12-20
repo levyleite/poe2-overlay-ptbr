@@ -1,0 +1,37 @@
+﻿<Application x:Class="Poe2Overlay.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <!-- Palette inspired by the game's item frames: near-black panel, bronze frame, gold accents. -->
+        <SolidColorBrush x:Key="Gold" Color="#E8C170" />
+        <SolidColorBrush x:Key="GoldBright" Color="#FFD98A" />
+        <SolidColorBrush x:Key="Muted" Color="#9C958B" />
+        <SolidColorBrush x:Key="Faint" Color="#6E675E" />
+        <SolidColorBrush x:Key="Text" Color="#F2ECE2" />
+        <SolidColorBrush x:Key="ErrorText" Color="#E58A78" />
+
+        <FontFamily x:Key="TitleFont">Palatino Linotype, Constantia, Georgia</FontFamily>
+        <FontFamily x:Key="NumberFont">Bahnschrift, Segoe UI</FontFamily>
+        <FontFamily x:Key="BodyFont">Segoe UI</FontFamily>
+
+        <LinearGradientBrush x:Key="PanelBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#F51A1612" Offset="0" />
+            <GradientStop Color="#F50D0B09" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#40E8C170" Offset="0" />
+            <GradientStop Color="#08E8C170" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="FrameBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#B08A55" Offset="0" />
+            <GradientStop Color="#5E4526" Offset="0.5" />
+            <GradientStop Color="#B08A55" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="DividerBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#00E8C170" Offset="0" />
+            <GradientStop Color="#C0E8C170" Offset="0.5" />
+            <GradientStop Color="#00E8C170" Offset="1" />
+        </LinearGradientBrush>
+    </Application.Resources>
+</Application>

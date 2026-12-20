@@ -1,0 +1,51 @@
+# Poe2 Overlay pt-BR
+
+Price check com um clique para Path of Exile 2 no cliente em português (também funciona em inglês).
+Passe o mouse sobre o item e aperte o **botão lateral do mouse (XButton1)**: o app envia um Ctrl+Alt+C, lê o item, traduz pt→en e mostra o preço do poe.ninja ao lado do cursor.
+
+> This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+## Requisitos
+- Windows 10/11, .NET 8 SDK
+- Jogo em **Janela** ou **Tela cheia em janela** (tela cheia exclusiva esconde o overlay)
+- Se o jogo roda como administrador, rode o overlay como administrador também
+
+## Rodar
+```
+dotnet build Poe2Overlay.sln
+src\Poe2Overlay.App\bin\Debug\net8.0-windows10.0.19041.0\Poe2Overlay.exe
+```
+Fica na bandeja do sistema (ícone "i"). Menu: atualizar preços, testar com o texto do clipboard, abrir configurações, logs.
+
+Configurações: `%APPDATA%\Poe2OverlayPtBr\settings.json` (reinicie o app após editar):
+- `MouseButton`: `XButton1` | `XButton2` | `None`; `KeyboardHotkey`: ex. `"Alt+D"`
+- `League`: `auto` (liga atual do poe.ninja) ou o id exato, ex. `"HC Conquerors of Wraeclast"`
+- `SaveCaptures`: `true` salva cada texto copiado em `%APPDATA%\Poe2OverlayPtBr\captures` (use como fixtures de teste)
+
+## Modo inventário (Ctrl+Shift+D)
+Com o inventário aberto, **Ctrl+Shift+D** tira **um** print da grade (12×5), reconhece os itens 1×1 pelo ícone oficial,
+lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o total no topo. Ctrl+Shift+D de novo fecha.
+- 1920×1080 já vem calibrado. Outra resolução, ou preços desalinhados: bandeja → **Calibrar inventário**
+  (mouse no centro do quadrado superior esquerdo → tecla; no inferior direito → tecla).
+- Itens que dividem o mesmo ícone (Exalted / Greater / Perfect, níveis de gema bruta) mostram o preço do mais barato com "+".
+- Equipamentos, joias, waystones e itens grandes não são precificados neste modo (use Ctrl+D no item).
+- Cada leitura fica salva em `%APPDATA%\Poe2OverlayPtBr\scans` (`SaveScans`) para ajustar o reconhecimento.
+
+## Ferramenta de linha de comando (sem o jogo)
+```
+poe2ov leagues
+poe2ov price item.txt        # texto salvo do Ctrl+Alt+C
+poe2ov ocr print.png pt-BR   # spike do OCR (M2)
+poe2ov scan print.png 1269.75 590 52.75 52.6   # modo inventário num print salvo
+```
+(`tools\Poe2Overlay.Cli\bin\Debug\net8.0-windows10.0.19041.0\poe2ov.exe`)
+
+## O que está pronto (M0 + M1)
+- Preço de moedas, runas, essências, Expedition, gemas brutas, omens, fragmentos etc. (unidade e pilha) e de únicos
+- Raros/mágicos: identificados, sem preço (trade2 opt-in é o M1.5)
+- Testes: `dotnet test` (parser pt/en, tradução, preços gravados, regras do ADR-002)
+
+## Dados
+`src/Poe2Overlay.Data/ee2` vem do [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, ver `LICENSE-EE2.txt`). Atualize com `tools\sync-ee2-data.ps1`.
+
+Veja `docs/ADR-001-stack.md` e `docs/ADR-002-modo-conforme.md`.

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Poe2Overlay.Core\Poe2Overlay.Core.csproj" />
+    <ProjectReference Include="..\Poe2Overlay.Features\Poe2Overlay.Features.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Poe2Overlay.Vision.Tests" />
+  </ItemGroup>
+</Project>

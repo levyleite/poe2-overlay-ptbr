@@ -1,0 +1,20 @@
+POE2 OVERLAY pt-BR — preço dos itens no Path of Exile 2 (cliente em português)
+
+INSTALAR
+1. Crie uma pasta (ex.: Documentos\Poe2Overlay) e coloque o Poe2Overlay.exe nela.
+2. Dê dois cliques. Na primeira vez o Windows pode mostrar "O Windows protegeu o computador"
+   (o programa não tem assinatura paga): clique em "Mais informações" > "Executar assim mesmo".
+3. Aparece um ícone dourado perto do relógio. Pronto. Não precisa instalar mais nada.
+   Ele se atualiza sozinho quando sair versão nova.
+
+USAR (o jogo em Janela ou Tela cheia em janela)
+  Ctrl+D          com o mouse em cima de um item: mostra o preço
+  Ctrl+Shift+D    com o inventário aberto: preço em cima de cada item (de novo, Esc ou I fecha)
+  Ctrl+Shift+E    com o painel "Runeshape Combinations" do Expedition aberto: preço de cada recompensa
+
+Cada tecla = uma leitura. Nada é feito sozinho: o programa só lê quando você aperta.
+Clique com o botão direito no ícone dourado para atualizar preços, ver o log ou sair.
+Configurações: %APPDATA%\Poe2OverlayPtBr\settings.json
+
+Preços: poe.ninja (atualizados a cada hora). Ferramenta de fã, sem ligação com a Grinding Gear Games.
+Use por sua conta e risco.

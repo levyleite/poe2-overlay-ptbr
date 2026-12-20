@@ -1,0 +1,13 @@
+Classe do Item: Armaduras de Corpo
+Raridade: Único
+Temporalis
+Traje de Seda
+--------
+Escudo de Energia: 250
+--------
+Requisitos:
+Nível: 64
+--------
+Nível do Item: 79
+--------
+Corrompido

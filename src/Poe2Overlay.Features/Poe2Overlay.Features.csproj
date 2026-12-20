@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Poe2Overlay.Domain\Poe2Overlay.Domain.csproj" />
+    <ProjectReference Include="..\Poe2Overlay.Pricing\Poe2Overlay.Pricing.csproj" />
+  </ItemGroup>
+</Project>

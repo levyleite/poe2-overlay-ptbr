@@ -1,0 +1,8 @@
+Classe do Item: Joias
+Raridade: Mágico
+Esmeralda Picotante do Prolongamento
+--------
+Nível do Item: 81
+--------
+{ Modificador de Prefixo "Picotante"(Nível: 1) — Dano, Ataque }
+Dano com arcos aumentado em 13(6-16)%

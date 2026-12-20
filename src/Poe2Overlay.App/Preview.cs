@@ -1,0 +1,83 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Poe2Overlay.Core.Input;
+using Poe2Overlay.Features;
+using Poe2Overlay.Features.PriceCheck;
+using Poe2Overlay.Pricing;
+using Poe2Overlay.Vision;
+
+namespace Poe2Overlay.App;
+
+/// <summary>
+/// Design preview: "Poe2Overlay.exe --preview &lt;outDir&gt; [inventory.png left top cellW cellH]" renders the tooltip
+/// for a few sample items and the inventory layer over a saved screenshot, then exits. Never touches the game.
+/// </summary>
+internal static class Preview
+{
+    public static async Task RunAsync(string[] args)
+    {
+        var outDir = args[1];
+        Directory.CreateDirectory(outDir);
+        var settings = AppSettings.LoadOrCreate();
+        var data = OverlayData.Load();
+        using var prices = new PriceStore(settings);
+        var book = await prices.RefreshAsync();
+        using var http = PoeNinjaClient.CreateHttpClient(settings.UserAgent);
+        var iconDir = Path.Combine(AppSettings.AppDataDirectory, "icons");
+        var en = data.Indexes.First(i => i.Language == "en");
+        var icons = new ItemIcons(en, iconDir);
+        var service = new PriceCheckService(data.Parser, data.Indexes, () => book);
+
+        string[] samples =
+        [
+            "Classe do Item: Itens Empilháveis\nRaridade: Moeda\nOrbe Divino\n--------\nTamanho da Pilha: 7/20\n",
+            "Classe do Item: Itens Empilháveis\nRaridade: Moeda\nOrbe Exaltado\n--------\nTamanho da Pilha: 12/20\n",
+            "Classe do Item: Armaduras de Corpo\nRaridade: Único\nTemporalis\nTraje de Seda\n--------\nNível do Item: 79\n",
+            "Classe do Item: Anéis\nRaridade: Raro\nVórtice Sombrio\nAnel de Rubi\n--------\nNível do Item: 80\n",
+        ];
+        var overlay = new OverlayWindow();
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var r = service.Check(samples[i]);
+            var icon = await icons.GetOrFetchAsync(r.EnglishName, http);
+            overlay.ShowResult(r, new ScreenPoint(200, 200), $"{book.League} · preços de {book.FetchedAt.ToLocalTime():HH:mm} · 18 ms",
+                TimeSpan.FromSeconds(30), book.ExaltedPerDivine, icon, icons);
+            overlay.BeginAnimation(UIElement.OpacityProperty, null);
+            overlay.Opacity = 1;
+            Save((FrameworkElement)overlay.Content, Path.Combine(outDir, $"tooltip-{i + 1}.png"));
+            overlay.HideTooltip();
+        }
+
+        if (args.Length >= 7)
+        {
+            double D(int k) => double.Parse(args[k], System.Globalization.CultureInfo.InvariantCulture);
+            var grid = new GridSpec(D(3), D(4), D(5), D(6), 12, 5);
+            var library = await IconLibrary.LoadAsync(en, book, http, iconDir);
+            var shot = await ImageCodec.LoadAsync(args[2]);
+            var image = shot.Crop(grid.Bounds);
+            var cells = new InventoryScanner().Scan(image, grid, library);
+            await new StackCountReader().ReadAsync(image, grid, cells);
+            var valuation = InventoryPricer.Price(cells, book);
+            var layer = new GridOverlayWindow();
+            layer.ShowValuation(grid, valuation, TimeSpan.FromSeconds(30), book.ExaltedPerDivine, icons, "Ctrl+Shift+D / Esc / I");
+            layer.BeginAnimation(UIElement.OpacityProperty, null);
+            layer.Opacity = 1;
+            Save((FrameworkElement)layer.Content, Path.Combine(outDir, "inventory-layer.png"), layer.Width, layer.Height);
+            layer.HideOverlay();
+        }
+    }
+
+    private static void Save(FrameworkElement element, string path, double? width = null, double? height = null)
+    {
+        element.UpdateLayout();
+        var w = width ?? element.ActualWidth;
+        var h = height ?? element.ActualHeight;
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(w * 2), (int)Math.Ceiling(h * 2), 192, 192, PixelFormats.Pbgra32);
+        bmp.Render(element);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+}

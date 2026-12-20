@@ -1,0 +1,245 @@
+using System.Windows.Threading;
+using Poe2Overlay.Core.Capture;
+using Poe2Overlay.Core.Input;
+using Poe2Overlay.Features;
+using Poe2Overlay.Features.PriceCheck;
+using Poe2Overlay.Vision;
+
+namespace Poe2Overlay.App;
+
+/// <summary>
+/// The only place that turns a MANUAL press into a game interaction (ADR-002):
+/// one press → one Ctrl+Alt+C → one clipboard read → one tooltip, and
+/// one press → one screenshot of the inventory grid → prices drawn on it. Nothing here runs on a timer.
+/// </summary>
+internal sealed class HotkeyRouter
+{
+    private readonly AppSettings _settings;
+    private readonly PriceCheckService _priceCheck;
+    private readonly PriceStore _prices;
+    private readonly OverlayWindow _overlay;
+    private readonly Dispatcher _ui;
+    private readonly GridOverlayWindow _gridOverlay;
+    private readonly ExpeditionOverlayWindow _expedition;
+    private readonly Func<PixelRect> _expeditionRegion;
+    private RuneshapeReader? _runeshape;
+    private readonly Func<IconLibrary?> _icons;
+    private readonly Func<ItemIcons?> _itemIcons;
+    private readonly HttpClient _http;
+    private readonly Action<string> _notify;
+    private readonly InventoryScanner _scanner = new();
+    private StackCountReader? _stackReader;
+    private int _busy;
+    private ScreenPoint? _calibrationFirst;
+
+    public HotkeyRouter(AppSettings settings, PriceCheckService priceCheck, PriceStore prices, OverlayWindow overlay,
+                        GridOverlayWindow gridOverlay, ExpeditionOverlayWindow expedition, Func<PixelRect> expeditionRegion,
+                        Func<IconLibrary?> icons, Func<ItemIcons?> itemIcons, HttpClient http,
+                        Action<string> notify, Dispatcher ui)
+    {
+        _settings = settings;
+        _priceCheck = priceCheck;
+        _prices = prices;
+        _overlay = overlay;
+        _gridOverlay = gridOverlay;
+        _expedition = expedition;
+        _expeditionRegion = expeditionRegion;
+        _icons = icons;
+        _itemIcons = itemIcons;
+        _http = http;
+        _notify = notify;
+        _ui = ui;
+    }
+
+    public bool IsCalibrating { get; private set; }
+
+    /// <summary>Calibration only records where the cursor is on two presses; it captures nothing.</summary>
+    public void StartCalibration()
+    {
+        IsCalibrating = true;
+        _calibrationFirst = null;
+        _notify($"Calibrar inventário: abra o inventário, ponha o mouse no CENTRO do quadradinho do canto superior esquerdo e aperte {_settings.InventoryHotkey}.");
+    }
+
+    /// <summary>Handler for the manual inventory press: toggle, calibrate, or scan once.</summary>
+    public async void OnInventoryPressed(ScreenPoint cursor)
+    {
+        if (_gridOverlay.IsShowing) { _gridOverlay.HideOverlay(); return; }
+
+        if (IsCalibrating || _settings.InventoryGrid is null)
+        {
+            if (!IsCalibrating) { StartCalibration(); return; }
+            if (_calibrationFirst is null)
+            {
+                _calibrationFirst = cursor;
+                _notify($"Agora o CENTRO do quadradinho do canto inferior direito, e aperte {_settings.InventoryHotkey} de novo.");
+                return;
+            }
+            var a = _calibrationFirst.Value;
+            var g = GridSpec.FromCellCenters(a.X, a.Y, cursor.X, cursor.Y, 12, 5);
+            IsCalibrating = false;
+            _calibrationFirst = null;
+            if (g.CellWidth < 15 || g.CellHeight < 15 || Math.Abs(g.CellWidth / g.CellHeight - 1) > 0.25)
+            {
+                _notify("Calibração estranha (os quadrados não ficaram quadrados). Tente de novo pelo menu da bandeja.");
+                return;
+            }
+            _settings.InventoryGrid = new GridSettings { Left = g.Left, Top = g.Top, CellWidth = g.CellWidth, CellHeight = g.CellHeight, Columns = 12, Rows = 5 };
+            _settings.Save();
+            Log.Info($"inventário calibrado: {g}");
+            _notify($"Inventário calibrado (quadrado de {g.CellWidth:0.#} px). Aperte {_settings.InventoryHotkey} com o inventário aberto.");
+            return;
+        }
+
+        if (_settings.RequireGameForeground && !GameWindow.IsForeground(_settings.GameWindowTitle)) return;
+        var book = _prices.Current;
+        var icons = _icons();
+        if (book is null || icons is null) { _notify("Ainda carregando preços e ícones, tente em alguns segundos."); return; }
+        if (Interlocked.Exchange(ref _busy, 1) == 1) return;
+        try
+        {
+            var gs = _settings.InventoryGrid;
+            var grid = new GridSpec(gs.Left, gs.Top, gs.CellWidth, gs.CellHeight, gs.Columns, gs.Rows);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var image = ScreenCapture.CaptureOnce(grid.Bounds); // the ONE screen read for this press
+            var captureMs = sw.ElapsedMilliseconds;
+            var cells = await Task.Run(() => _scanner.Scan(image, grid, icons));
+            _stackReader ??= new StackCountReader();
+            await _stackReader.ReadAsync(image, grid, cells);
+            var valuation = InventoryPricer.Price(cells, book);
+            Log.Info($"inventário: {valuation.Labels.Count} itens, {valuation.Unrecognized} não reconhecidos, total {valuation.TotalText} " +
+                     $"(captura {captureMs} ms, total {sw.ElapsedMilliseconds} ms)");
+            var closeHint = string.Join(" / ", new[] { _settings.InventoryHotkey }.Concat(_settings.OverlayCloseKeys.Select(k => k.Equals("Escape", StringComparison.OrdinalIgnoreCase) ? "Esc" : k)));
+            _gridOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
+                book.ExaltedPerDivine, _itemIcons(), closeHint);
+            if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("inventário", ex);
+            _notify("Erro ao ler o inventário: " + ex.Message);
+        }
+        finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    /// <summary>Handler for the manual Expedition press: one screenshot of the Runeshape panel → a price per reward.</summary>
+    public async void OnExpeditionPressed()
+    {
+        if (_expedition.IsShowing) { _expedition.HideOverlay(); return; }
+        if (_settings.RequireGameForeground && !GameWindow.IsForeground(_settings.GameWindowTitle)) return;
+        var book = _prices.Current;
+        if (book is null) { _notify("Ainda carregando preços, tente em alguns segundos."); return; }
+        if (Interlocked.Exchange(ref _busy, 1) == 1) return;
+        try
+        {
+            var region = _expeditionRegion();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var image = ScreenCapture.CaptureOnce(region); // the ONE screen read for this press
+            _runeshape ??= new RuneshapeReader();
+            var lines = await _runeshape.ReadAsync(image, book);
+            Log.Info($"expedition: {lines.Count} linhas, melhor {lines.FirstOrDefault(l => l.IsBest)?.Name ?? "-"} ({sw.ElapsedMilliseconds} ms)");
+            _expedition.ShowLines(region, lines, book.ExaltedPerDivine, _itemIcons(), TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)));
+            if (_settings.SaveScans) _ = SaveExpeditionAsync(image, lines);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("expedition", ex);
+            _notify("Erro ao ler o painel do Expedition: " + ex.Message);
+        }
+        finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    private static async Task SaveExpeditionAsync(PixelImage image, IReadOnlyList<RuneshapeLine> lines)
+    {
+        try
+        {
+            var dir = Path.Combine(AppSettings.AppDataDirectory, "scans");
+            Directory.CreateDirectory(dir);
+            var stamp = "exp-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            await ImageCodec.SavePngAsync(image, Path.Combine(dir, stamp + ".png"));
+            await File.WriteAllLinesAsync(Path.Combine(dir, stamp + ".txt"),
+                lines.Select(l => $"{l.Quantity}x\t{l.Name ?? "?"}\t{l.Similarity:0.00}\t{l.TotalDivine:0.0000}\t{l.RawText}"));
+        }
+        catch (Exception ex) { Log.Error("salvar expedition", ex); }
+    }
+
+    private static async Task SaveScanAsync(PixelImage image, IReadOnlyList<CellMatch> cells, InventoryValuation valuation)
+    {
+        try
+        {
+            var dir = Path.Combine(AppSettings.AppDataDirectory, "scans");
+            Directory.CreateDirectory(dir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            await ImageCodec.SavePngAsync(image, Path.Combine(dir, stamp + ".png"));
+            var lines = cells.Select(c => $"{c.Column},{c.Row}\t{(c.Empty ? "vazio" : c.Item?.RefName ?? "?")}\tx{c.StackSize}\t{c.Score:0.000}\t{c.SecondScore:0.000}");
+            await File.WriteAllLinesAsync(Path.Combine(dir, stamp + ".txt"), lines.Append($"total\t{valuation.TotalText}"));
+        }
+        catch (Exception ex) { Log.Error("salvar scan", ex); }
+    }
+
+    /// <summary>Handler for the manual price-check press (mouse side button or keyboard hotkey).</summary>
+    public async void OnPriceCheckPressed(ScreenPoint cursor)
+    {
+        if (_settings.RequireGameForeground && !GameWindow.IsForeground(_settings.GameWindowTitle)) return;
+        if (Interlocked.Exchange(ref _busy, 1) == 1) return; // ignore presses while one is in flight
+        try
+        {
+            var capture = await Task.Run(() => ClipboardCapture.CaptureOnce(_settings.AdvancedCopy, restorePrevious: _settings.RestoreClipboard));
+            if (capture.Text is null)
+            {
+                Log.Info($"captura falhou em {capture.ElapsedMs} ms: {capture.Error}");
+                Show(new PriceCheckResult(PriceCheckStatus.Error, "Sem item", Detail: capture.Error), cursor, $"{capture.ElapsedMs} ms");
+                return;
+            }
+
+            if (_settings.SaveCaptures) SaveCapture(capture.Text);
+            var result = _priceCheck.Check(capture.Text);
+            Log.Info($"price check {capture.ElapsedMs} ms: {result.Status} \"{result.Title}\" → {result.EnglishName} = {result.UnitPrice}");
+            Show(result, cursor, $"{capture.ElapsedMs} ms");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("price check", ex);
+            Show(new PriceCheckResult(PriceCheckStatus.Error, "Erro", Detail: ex.Message), cursor, "");
+        }
+        finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    /// <summary>Tray action: price the text already on the clipboard (no keys sent). Useful to test outside the game.</summary>
+    public void PriceCurrentClipboard()
+    {
+        var (x, y) = GameWindow.CursorPosition();
+        var text = ClipboardCapture.TryReadText();
+        Show(_priceCheck.Check(text), new ScreenPoint(x, y), "clipboard atual");
+    }
+
+    public void Show(PriceCheckResult result, ScreenPoint cursor, string timing)
+    {
+        var book = _prices.Current;
+        var footer = book is null ? timing : $"{book.League} · preços de {book.FetchedAt.ToLocalTime():HH:mm} · {timing}";
+        var icons = _itemIcons();
+        var icon = icons?.Get(result.EnglishName);
+        _ui.Invoke(() => _overlay.ShowResult(result, cursor, footer, TimeSpan.FromSeconds(Math.Max(1, _settings.TooltipSeconds)),
+            book?.ExaltedPerDivine ?? 0, icon, icons));
+        if (icon is null && icons is not null && result.EnglishName is not null)
+            _ = FetchIconLaterAsync(icons, result.EnglishName, cursor);
+    }
+
+    /// <summary>Uniques are not in the scanner's cache: download the icon once and add it to the open tooltip.</summary>
+    private async Task FetchIconLaterAsync(ItemIcons icons, string englishName, ScreenPoint cursor)
+    {
+        var img = await icons.GetOrFetchAsync(englishName, _http);
+        if (img is not null) _ui.Invoke(() => { if (_overlay.Anchor == cursor) _overlay.SetIcon(img); });
+    }
+
+    private static void SaveCapture(string text)
+    {
+        try
+        {
+            var dir = Path.Combine(AppSettings.AppDataDirectory, "captures");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.txt"), text);
+        }
+        catch (IOException ex) { Log.Error("salvar captura", ex); }
+    }
+}

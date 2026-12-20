@@ -1,0 +1,77 @@
+using System.Security.Cryptography;
+using System.Text;
+using Poe2Overlay.Domain.Translation;
+using Poe2Overlay.Pricing;
+
+namespace Poe2Overlay.Vision;
+
+/// <param name="Ambiguous">Several items share this icon (e.g. Exalted / Greater / Perfect): the cheapest is used.</param>
+public sealed record IconCandidate(string RefName, string LocalName, string IconUrl, bool Ambiguous, IconFeature Feature);
+
+/// <summary>
+/// Icons of 1×1 stackable items that have a price, downloaded once from the official CDN
+/// (URLs come from Exiled Exchange 2's items.ndjson) and cached on disk.
+/// </summary>
+public sealed class IconLibrary
+{
+    private IconLibrary(IReadOnlyList<IconCandidate> candidates) => Candidates = candidates;
+
+    public IReadOnlyList<IconCandidate> Candidates { get; }
+
+    public static async Task<IconLibrary> LoadAsync(
+        ItemNameIndex index, PriceBook book, HttpClient http, string cacheDirectory,
+        IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(cacheDirectory);
+
+        // One candidate per icon URL; when several priced items share it, keep the cheapest (never overstate value).
+        var groups = index.Entries
+            .Where(e => e.Namespace == ItemNameIndex.NsItem && e.Width == 1 && e.Height == 1 && e.Icon is not null)
+            .Select(e => (Entry: e, Ok: book.TryGetStackable(e.RefName, out var p), Price: p))
+            .Where(x => x.Ok)
+            .GroupBy(x => x.Entry.Icon!)
+            .ToList();
+
+        var candidates = new List<IconCandidate>(groups.Count);
+        var downloaded = 0;
+        using var gate = new SemaphoreSlim(4);
+        var tasks = groups.Select(async g =>
+        {
+            var pick = g.OrderBy(x => x.Price.DivineValue).First();
+            var distinctNames = g.Select(x => x.Entry.RefName).Distinct().Count();
+            var path = Path.Combine(cacheDirectory, Hash(g.Key) + ".png");
+            await gate.WaitAsync(ct);
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    var bytes = await http.GetByteArrayAsync(g.Key, ct);
+                    await File.WriteAllBytesAsync(path, bytes, ct);
+                    Interlocked.Increment(ref downloaded);
+                }
+                var icon = await ImageCodec.LoadAsync(path);
+                return new IconCandidate(pick.Entry.RefName, pick.Entry.Name, g.Key, distinctNames > 1, IconFeature.FromIcon(icon));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && !ct.IsCancellationRequested
+                                       || ex is System.Runtime.InteropServices.COMException)
+            {
+                progress?.Report($"aviso: ícone de {pick.Entry.RefName}: {ex.Message}");
+                return null;
+            }
+            finally { gate.Release(); }
+        });
+
+        foreach (var c in await Task.WhenAll(tasks))
+            if (c is not null) candidates.Add(c);
+        progress?.Report($"ícones: {candidates.Count} ({downloaded} baixados agora)");
+        return new IconLibrary(candidates);
+    }
+
+    /// <summary>For tests: a library from already-built candidates.</summary>
+    internal static IconLibrary FromCandidates(IReadOnlyList<IconCandidate> candidates) => new(candidates);
+
+    /// <summary>Where the icon of <paramref name="url"/> is (or will be) cached.</summary>
+    public static string CachePath(string cacheDirectory, string url) => Path.Combine(cacheDirectory, Hash(url) + ".png");
+
+    private static string Hash(string url) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..24];
+}

@@ -1,0 +1,183 @@
+{
+ "core": {
+  "items": [
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp",
+    "category": "Currency",
+    "detailsId": "exalted-orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   }
+  ],
+  "rates": {
+   "exalted": 270.2,
+   "chaos": 19.66
+  },
+  "primary": "divine",
+  "secondary": "chaos"
+ },
+ "lines": [
+  {
+   "id": 232,
+   "itemId": "Temporalis Silk Robe",
+   "detailsId": "temporalis-silk-robe",
+   "name": "Temporalis",
+   "baseType": "Silk Robe",
+   "levelRequired": 64,
+   "category": "Body Armour",
+   "primaryValue": 1440,
+   "listingCount": 14,
+   "corrupted": false,
+   "propertyModifiers": [
+    {
+     "text": "[EnergyShield|Energy Shield]: (164-290)",
+     "optional": false
+    }
+   ],
+   "requirementModifiers": [
+    {
+     "text": "Level: 64",
+     "optional": false
+    },
+    {
+     "text": "[Intelligence|Int]: 37",
+     "optional": false
+    }
+   ]
+  },
+  {
+   "id": 728,
+   "itemId": "Temporalis Runemastered Silk Robe",
+   "detailsId": "temporalis-runemastered-silk-robe",
+   "name": "Temporalis",
+   "baseType": "Runemastered Silk Robe",
+   "levelRequired": 64,
+   "category": "Body Armour",
+   "primaryValue": 1350,
+   "listingCount": 1,
+   "corrupted": false,
+   "propertyModifiers": [
+    {
+     "text": "[EnergyShield|Energy Shield]: (136-166)",
+     "optional": false
+    },
+    {
+     "text": "[Ward|Runic Ward]: 110",
+     "optional": false
+    }
+   ],
+   "requirementModifiers": [
+    {
+     "text": "Level: 64",
+     "optional": false
+    },
+    {
+     "text": "[Intelligence|Int]: 61",
+     "optional": false
+    }
+   ]
+  },
+  {
+   "id": 574,
+   "itemId": "Lightning Coil Runemastered Ancestral Mail",
+   "detailsId": "lightning-coil-runemastered-ancestral-mail",
+   "name": "Lightning Coil",
+   "baseType": "Runemastered Ancestral Mail",
+   "levelRequired": 65,
+   "category": "Body Armour",
+   "primaryValue": 0.5036,
+   "listingCount": 10,
+   "corrupted": false,
+   "propertyModifiers": [
+    {
+     "text": "[Armour]: (348-418)",
+     "optional": false
+    },
+    {
+     "text": "[Evasion|Evasion Rating]: (317-381)",
+     "optional": false
+    },
+    {
+     "text": "[Ward|Runic Ward]: 107",
+     "optional": false
+    }
+   ],
+   "requirementModifiers": [
+    {
+     "text": "Level: 65",
+     "optional": false
+    },
+    {
+     "text": "[Strength|Str]: 57",
+     "optional": false
+    },
+    {
+     "text": "[Dexterity|Dex]: 57",
+     "optional": false
+    }
+   ],
+   "grantedSkillModifiers": [
+    {
+     "text": "Level (18-19) Valako's Charge",
+     "optional": false
+    }
+   ]
+  },
+  {
+   "id": 77,
+   "itemId": "Lightning Coil Ancestral Mail",
+   "detailsId": "lightning-coil-ancestral-mail",
+   "name": "Lightning Coil",
+   "baseType": "Ancestral Mail",
+   "levelRequired": 78,
+   "category": "Body Armour",
+   "primaryValue": 0.0037,
+   "listingCount": 2080,
+   "corrupted": false,
+   "propertyModifiers": [
+    {
+     "text": "[Armour]: (385-471)",
+     "optional": false
+    },
+    {
+     "text": "[Evasion|Evasion Rating]: (349-427)",
+     "optional": false
+    }
+   ],
+   "requirementModifiers": [
+    {
+     "text": "Level: 50",
+     "optional": false
+    },
+    {
+     "text": "[Strength|Str]: 44",
+     "optional": false
+    },
+    {
+     "text": "[Dexterity|Dex]: 44",
+     "optional": false
+    }
+   ],
+   "grantedSkillModifiers": [
+    {
+     "text": "Level (12-19) Valako's Charge",
+     "optional": false
+    }
+   ]
+  }
+ ]
+}
