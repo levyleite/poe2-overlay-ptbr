@@ -1,0 +1,147 @@
+<Window x:Class="Poe2Overlay.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Poe2 Overlay · Teclas de atalho"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        FontFamily="{StaticResource BodyFont}" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        Icon="pack://application:,,,/app.ico">
+    <Window.Resources>
+        <Style x:Key="KeyBox" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource GoldBright}" />
+            <Setter Property="FontFamily" Value="{StaticResource NumberFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="#1F1A15" BorderBrush="#6E5532" BorderThickness="1" CornerRadius="4" Padding="10,6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="#B08A55" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="#FFC85A" />
+                                <Setter TargetName="B" Property="Background" Value="#2A2218" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="#2A231B" BorderBrush="#6E5532" BorderThickness="1" CornerRadius="4" Padding="16,6">
+                            <ContentPresenter HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="#E8C170" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Label">
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Hint">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="14" CornerRadius="5" Padding="1" Background="{StaticResource FrameBrush}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.7" />
+        </Border.Effect>
+        <Border CornerRadius="4" Background="{StaticResource PanelBrush}">
+            <StackPanel>
+                <!-- title bar (drag to move) -->
+                <Border x:Name="TitleBar" Background="{StaticResource HeaderBrush}" CornerRadius="4,4,0,0" Padding="14,10,8,10">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="pack://application:,,,/app.ico" Width="22" Height="22" Margin="0,0,10,0" />
+                            <TextBlock Text="Teclas de atalho" FontFamily="{StaticResource TitleFont}" FontSize="17" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Gold}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button x:Name="CloseButton" Content="✕" HorizontalAlignment="Right" Width="28" Height="24" Background="Transparent"
+                                BorderThickness="0" Foreground="{StaticResource Muted}" FontSize="13" Cursor="Hand" Click="OnCancel" />
+                    </Grid>
+                </Border>
+                <Rectangle Height="1" Fill="{StaticResource DividerBrush}" />
+
+                <StackPanel Margin="18,14,18,6">
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                               Text="Clique num campo e aperte a combinação que quer usar (ex.: Ctrl+D, Alt+Q, F6). Esc cancela." />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Preço do item" />
+                            <TextBlock Style="{StaticResource Hint}" Text="com o mouse em cima do item" />
+                        </StackPanel>
+                        <Button x:Name="PriceKey" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
+
+                        <StackPanel Grid.Row="2">
+                            <TextBlock Style="{StaticResource Label}" Text="Inventário inteiro" />
+                            <TextBlock Style="{StaticResource Hint}" Text="com o inventário aberto" />
+                        </StackPanel>
+                        <Button x:Name="InventoryKey" Grid.Row="2" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
+
+                        <StackPanel Grid.Row="4">
+                            <TextBlock Style="{StaticResource Label}" Text="Expedition" />
+                            <TextBlock Style="{StaticResource Hint}" Text="com o painel Runeshape aberto" />
+                        </StackPanel>
+                        <Button x:Name="ExpeditionKey" Grid.Row="4" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
+
+                        <StackPanel Grid.Row="6">
+                            <TextBlock Style="{StaticResource Label}" Text="Fechar os preços" />
+                            <TextBlock Style="{StaticResource Hint}" Text="além do Esc; o jogo recebe a tecla normalmente" />
+                        </StackPanel>
+                        <Button x:Name="CloseKey" Grid.Row="6" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="single" />
+                    </Grid>
+
+                    <CheckBox x:Name="AutoUpdateBox" Content="Atualizar o app sozinho quando sair versão nova" Margin="0,16,0,0"
+                              Foreground="{StaticResource Text}" FontSize="12.5" />
+
+                    <TextBlock x:Name="ErrorText" Foreground="{StaticResource ErrorText}" FontSize="12" Margin="0,12,0,0"
+                               TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+
+                <Grid Margin="18,10,18,16">
+                    <Button Content="Restaurar padrão" Style="{StaticResource ActionButton}" HorizontalAlignment="Left" Click="OnDefaults" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancelar" Style="{StaticResource ActionButton}" Margin="0,0,8,0" Click="OnCancel" />
+                        <Button Content="Salvar" Style="{StaticResource ActionButton}" FontWeight="SemiBold" Foreground="{StaticResource GoldBright}" Click="OnSave" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Border>
+</Window>

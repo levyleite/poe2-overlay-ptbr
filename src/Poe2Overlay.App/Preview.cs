@@ -49,6 +49,14 @@ internal static class Preview
             overlay.HideTooltip();
         }
 
+        var sw = new SettingsWindow(new HotkeyChoice("Ctrl+D", "Ctrl+Shift+D", "Ctrl+Shift+E", "I", true), _ => null)
+        {
+            Left = -10000, Top = -10000, ShowActivated = false,
+        };
+        sw.Show();
+        Save((FrameworkElement)sw.Content, Path.Combine(outDir, "settings-window.png"));
+        sw.Close();
+
         if (args.Length >= 7)
         {
             double D(int k) => double.Parse(args[k], System.Globalization.CultureInfo.InvariantCulture);

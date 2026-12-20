@@ -13,7 +13,8 @@ USAR (o jogo em Janela ou Tela cheia em janela)
   Ctrl+Shift+E    com o painel "Runeshape Combinations" do Expedition aberto: preço de cada recompensa
 
 Cada tecla = uma leitura. Nada é feito sozinho: o programa só lê quando você aperta.
-Clique com o botão direito no ícone dourado para atualizar preços, ver o log ou sair.
+Para trocar as teclas: dois cliques no ícone dourado (ou botão direito > "Teclas de atalho…").
+Botão direito no ícone dourado também atualiza preços, mostra o log e fecha o programa.
 Configurações: %APPDATA%\Poe2OverlayPtBr\settings.json
 
 Preços: poe.ninja (atualizados a cada hora). Ferramenta de fã, sem ligação com a Grinding Gear Games.

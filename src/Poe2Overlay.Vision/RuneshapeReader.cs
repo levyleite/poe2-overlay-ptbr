@@ -49,12 +49,22 @@ public sealed partial class RuneshapeReader
         {
             var text = line.Text.Trim();
             var m = LineRegex().Match(text);
-            if (!m.Success) continue;
-            var qtyText = m.Groups["q"].Value.Replace('I', '1').Replace('l', '1').Replace('|', '1');
-            if (!int.TryParse(qtyText, out var qty) || qty <= 0) qty = 1;
-            var rawName = m.Groups["name"].Value.Trim();
+            var qty = 1;
+            string rawName;
+            if (m.Success)
+            {
+                var qtyText = m.Groups["q"].Value.Replace('I', '1').Replace('l', '1').Replace('|', '1');
+                if (!int.TryParse(qtyText, out qty) || qty <= 0) qty = 1;
+                rawName = m.Groups["name"].Value.Trim();
+            }
+            else
+            {
+                // no "1x" (cut off or misread): accept the line only if it is clearly a known item name
+                rawName = text;
+            }
 
             var (best, sim) = BestMatch(rawName, names);
+            if (!m.Success && sim < 0.9) continue;
             double? unit = null;
             if (best is not null && sim >= MinSimilarity && book.TryGetStackable(best, out var price)) unit = price.DivineValue;
 

@@ -30,7 +30,7 @@ public partial class App : Application
     private HotkeyRouter _router = null!;
     private MouseHook? _mouseHook;
     private KeyboardHook? _keyboardHook;
-    private HashSet<int> _closeKeys = [];
+    private volatile HashSet<int> _closeKeys = [];
     private HwndSource? _hotkeySource;
     private WinForms.NotifyIcon? _tray;
     private DispatcherTimer? _refreshTimer;
@@ -141,6 +141,53 @@ public partial class App : Application
         RegisterHotkey(_settings.ExpeditionHotkey, ExpeditionHotkeyId);
     }
 
+    private SettingsWindow? _settingsWindow;
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is not null) { _settingsWindow.Activate(); return; }
+        var close = _settings.OverlayCloseKeys.FirstOrDefault(k => !k.Equals("Escape", StringComparison.OrdinalIgnoreCase)
+                                                                   && !k.Equals("Esc", StringComparison.OrdinalIgnoreCase)) ?? "";
+        var current = new HotkeyChoice(_settings.KeyboardHotkey, _settings.InventoryHotkey, _settings.ExpeditionHotkey, close, _settings.AutoUpdate);
+        _settingsWindow = new SettingsWindow(current, ApplyHotkeys);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    /// <summary>Re-registers the hotkeys; on any failure puts the old ones back. Returns an error text or null.</summary>
+    private string? ApplyHotkeys(HotkeyChoice c)
+    {
+        var handle = _hotkeySource!.Handle;
+        var ids = new[] { PriceHotkeyId, InventoryHotkeyId, ExpeditionHotkeyId };
+        var old = new[] { _settings.KeyboardHotkey, _settings.InventoryHotkey, _settings.ExpeditionHotkey };
+        var wanted = new[] { c.Price, c.Inventory, c.Expedition };
+        foreach (var id in ids) KeyboardHotkey.Unregister(handle, id);
+
+        string? error = null;
+        for (var i = 0; i < ids.Length && error is null; i++)
+            if (KeyboardHotkey.TryParse(wanted[i], out var hk) && !hk.Register(handle, ids[i]))
+                error = $"A tecla {hk.Text} já está em uso por outro programa. Escolha outra.";
+        if (error is not null)
+        {
+            foreach (var id in ids) KeyboardHotkey.Unregister(handle, id);
+            for (var i = 0; i < ids.Length; i++)
+                if (KeyboardHotkey.TryParse(old[i], out var hk)) hk.Register(handle, ids[i]);
+            return error;
+        }
+
+        _settings.KeyboardHotkey = c.Price;
+        _settings.InventoryHotkey = c.Inventory;
+        _settings.ExpeditionHotkey = c.Expedition;
+        _settings.OverlayCloseKeys = string.IsNullOrEmpty(c.CloseKey) ? ["Escape"] : ["Escape", c.CloseKey];
+        _settings.AutoUpdate = c.AutoUpdate;
+        _closeKeys = _settings.OverlayCloseKeys.Select(k => KeyboardHook.TryParseKey(k, out var vk) ? vk : 0).Where(vk => vk != 0).ToHashSet();
+        _settings.Save();
+        Log.Info($"teclas: item {c.Price}, inventário {c.Inventory}, expedition {c.Expedition}, fechar Esc/{c.CloseKey}");
+        Notify($"Teclas salvas.\nItem: {c.Price} · Inventário: {c.Inventory} · Expedition: {c.Expedition}", WinForms.ToolTipIcon.Info);
+        return null;
+    }
+
     private void RegisterHotkey(string text, int id)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -163,7 +210,7 @@ public partial class App : Application
         if (_settings.ExpeditionRegion is { Width: > 0, Height: > 0 } r) return new(r.X, r.Y, r.Width, r.Height);
         var screen = WinForms.Screen.PrimaryScreen?.Bounds ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
         var k = screen.Height / 1080.0;
-        return new(screen.X + (int)(245 * k), screen.Y + (int)(145 * k), (int)(305 * k), (int)(575 * k));
+        return new(screen.X + (int)(50 * k), screen.Y + (int)(145 * k), (int)(500 * k), (int)(575 * k));
     }
 
     private void ApplyDefaultInventoryGrid()
@@ -289,7 +336,8 @@ public partial class App : Application
         menu.Items.Add("Testar com o texto do clipboard", null, (_, _) => _router.PriceCurrentClipboard());
         menu.Items.Add("Calibrar inventário", null, (_, _) => _router.StartCalibration());
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("Abrir configurações (requer reiniciar)", null, (_, _) => OpenPath(AppSettings.DefaultPath));
+        menu.Items.Add("Teclas de atalho…", null, (_, _) => OpenSettings());
+        menu.Items.Add("Abrir configurações avançadas (requer reiniciar)", null, (_, _) => OpenPath(AppSettings.DefaultPath));
         menu.Items.Add("Abrir pasta de logs", null, (_, _) => OpenPath(Log.Directory));
         menu.Items.Add("Procurar atualização", null, async (_, _) => await CheckForUpdateAsync(manual: true));
         menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -306,6 +354,7 @@ public partial class App : Application
             ContextMenuStrip = menu,
             Visible = true,
         };
+        _tray.DoubleClick += (_, _) => OpenSettings();
     }
 
     private void SetTrayText(string text)
@@ -329,7 +378,11 @@ public partial class App : Application
         _refreshTimer?.Stop();
         _mouseHook?.Dispose();
         _keyboardHook?.Dispose();
-        if (_hotkeySource is not null) { KeyboardHotkey.Unregister(_hotkeySource.Handle, PriceHotkeyId); _hotkeySource.Dispose(); }
+        if (_hotkeySource is not null)
+        {
+            foreach (var id in new[] { PriceHotkeyId, InventoryHotkeyId, ExpeditionHotkeyId }) KeyboardHotkey.Unregister(_hotkeySource.Handle, id);
+            _hotkeySource.Dispose();
+        }
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
         _prices?.Dispose();
         _cdnHttp?.Dispose();
