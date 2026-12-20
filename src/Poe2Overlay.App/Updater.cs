@@ -53,13 +53,27 @@ internal static class Updater
         && !File.Exists(Path.Combine(Path.GetDirectoryName(p)!, "Poe2Overlay.dll"));
 
     /// <summary>Downloads the new exe next to the current one and swaps them. Returns the path to start.</summary>
-    public static async Task<string> DownloadAndSwapAsync(HttpClient http, Release release, CancellationToken ct = default)
+    public static async Task<string> DownloadAndSwapAsync(HttpClient http, Release release, IProgress<double>? progress = null,
+                                                          CancellationToken ct = default)
     {
         var exe = Environment.ProcessPath!;
         var tmp = exe + ".new";
-        await using (var src = await http.GetStreamAsync(release.DownloadUrl, ct))
-        await using (var dst = File.Create(tmp))
-            await src.CopyToAsync(dst, ct);
+        using (var res = await http.GetAsync(release.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        {
+            res.EnsureSuccessStatusCode();
+            var total = res.Content.Headers.ContentLength ?? 0;
+            await using var src = await res.Content.ReadAsStreamAsync(ct);
+            await using var dst = File.Create(tmp);
+            var buffer = new byte[81920];
+            long done = 0, lastReport = 0;
+            int n;
+            while ((n = await src.ReadAsync(buffer, ct)) > 0)
+            {
+                await dst.WriteAsync(buffer.AsMemory(0, n), ct);
+                done += n;
+                if (total > 0 && done - lastReport > total / 100) { lastReport = done; progress?.Report((double)done / total); }
+            }
+        }
         if (new FileInfo(tmp).Length < 1_000_000) { File.Delete(tmp); throw new IOException("download incompleto"); }
 
         if (File.Exists(exe + ".old")) File.Delete(exe + ".old");
@@ -67,6 +81,29 @@ internal static class Updater
         try { File.Move(tmp, exe); }
         catch { File.Move(exe + ".old", exe); throw; }
         return exe;
+    }
+
+    private static string PendingPath => Path.Combine(Features.AppSettings.AppDataDirectory, "updated.json");
+
+    public sealed record UpdateInfo(string From, string To, string Notes);
+
+    /// <summary>Written just before restarting, so the new version can say what changed.</summary>
+    public static void SavePending(UpdateInfo info)
+    {
+        try { File.WriteAllText(PendingPath, JsonSerializer.Serialize(info)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    public static UpdateInfo? TakePending()
+    {
+        try
+        {
+            if (!File.Exists(PendingPath)) return null;
+            var info = JsonSerializer.Deserialize<UpdateInfo>(File.ReadAllText(PendingPath));
+            File.Delete(PendingPath);
+            return info;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
     public static void Restart(string exe) =>

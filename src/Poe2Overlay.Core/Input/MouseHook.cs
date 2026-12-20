@@ -28,6 +28,9 @@ public sealed class MouseHook : IDisposable
     /// <summary>Raised on the hook thread for every cursor move. Keep handlers trivial.</summary>
     public event Action<ScreenPoint>? Moved;
 
+    /// <summary>Physical left/right click (listen only: the click always reaches the game).</summary>
+    public event Action<ScreenPoint>? Clicked;
+
     /// <summary>When it returns true for a press, the press is not passed on to the game.</summary>
     public Func<MouseSideButton, bool>? ShouldSwallow { get; set; }
 
@@ -62,6 +65,10 @@ public sealed class MouseHook : IDisposable
             if (msg == WM_MOUSEMOVE)
             {
                 Moved?.Invoke(new ScreenPoint(data.pt.X, data.pt.Y));
+            }
+            else if (!injected && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN))
+            {
+                Clicked?.Invoke(new ScreenPoint(data.pt.X, data.pt.Y));
             }
             else if (!injected && (msg == WM_XBUTTONDOWN || msg == WM_XBUTTONUP))
             {

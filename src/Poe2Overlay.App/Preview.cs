@@ -57,6 +57,15 @@ internal static class Preview
         Save((FrameworkElement)sw.Content, Path.Combine(outDir, "settings-window.png"));
         sw.Close();
 
+        var toast = new ToastWindow();
+        toast.ShowMessage("Atualizando para v0.2.3", "Baixando… 62%", progress: 0.62);
+        toast.BeginAnimation(UIElement.OpacityProperty, null); toast.Opacity = 1;
+        Save((FrameworkElement)toast.Content, Path.Combine(outDir, "toast-download.png"));
+        toast.ShowMessage("Atualizado para v0.2.3 ✓", "- Ctrl+D não deixa mais a caixa do item presa na tela\n- Expedition some ao clicar", ToastWindow.Kind.Success);
+        toast.BeginAnimation(UIElement.OpacityProperty, null); toast.Opacity = 1;
+        Save((FrameworkElement)toast.Content, Path.Combine(outDir, "toast-done.png"));
+        toast.Close();
+
         if (args.Length >= 7)
         {
             double D(int k) => double.Parse(args[k], System.Globalization.CultureInfo.InvariantCulture);

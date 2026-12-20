@@ -40,12 +40,14 @@ public partial class App : Application
     private static Mutex? _singleInstance;
     private DateTime _lastUpdateCheck = DateTime.MinValue;
     private bool _updating;
+    private bool _startedByUpdater;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         DispatcherUnhandledException += (_, ex) => { Log.Error("UI", ex.Exception); ex.Handled = true; };
         Updater.CleanupOld();
+        _startedByUpdater = e.Args.Contains("--updated");
 
         if (e.Args.Length >= 2 && e.Args[0] == "--preview")
         {
@@ -94,6 +96,17 @@ public partial class App : Application
         }
 
         CreateTray();
+        var updated = Updater.TakePending();
+        if (updated is null && _startedByUpdater) // an older version did the update and left no notes
+            updated = new Updater.UpdateInfo("", "v" + Updater.Current, "");
+        if (updated is not null)
+        {
+            var notes = string.Join("\n", updated.Notes.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(4));
+            Toast.ShowMessage($"Atualizado para {updated.To} ✓", string.IsNullOrEmpty(notes) ? "Tudo pronto." : notes,
+                              ToastWindow.Kind.Success, duration: TimeSpan.FromSeconds(12));
+            _holdInfoUntil = DateTime.UtcNow.AddSeconds(12);
+            Log.Info($"atualização concluída: {updated.From} → {updated.To}");
+        }
         StartInput();
         Log.Info($"iniciado; botão={_settings.MouseButton} tecla={_settings.KeyboardHotkey} liga={_settings.League}");
 
@@ -117,6 +130,8 @@ public partial class App : Application
             if (button == _priceButton) Dispatcher.BeginInvoke(() => _router.OnPriceCheckPressed(point));
         };
         _mouseHook.Moved += OnMouseMoved;
+        // picking a reward (or closing the panel) is a click: the Expedition prices no longer apply
+        _mouseHook.Clicked += _ => { if (_expedition.IsShowing) Dispatcher.BeginInvoke(() => _expedition.HideOverlay()); };
         try { _mouseHook.Start(); }
         catch (Exception ex) { Log.Error("mouse hook", ex); }
 
@@ -303,18 +318,24 @@ public partial class App : Application
                 return;
             }
             _updating = true;
-            Notify($"Baixando a versão {release.Tag}…", WinForms.ToolTipIcon.Info);
-            var exe = await Updater.DownloadAndSwapAsync(_cdnHttp, release);
+            var title = $"Atualizando para {release.Tag}";
+            Toast.ShowMessage(title, "Baixando… o overlay reinicia sozinho em seguida.", progress: 0);
+            var progress = new Progress<double>(p => Toast.ShowMessage(title, $"Baixando… {p:P0}", progress: p));
+            var exe = await Updater.DownloadAndSwapAsync(_cdnHttp, release, progress);
+            Toast.ShowMessage(title, "Pronto. Reiniciando…", ToastWindow.Kind.Success, progress: 1);
+            Updater.SavePending(new Updater.UpdateInfo(current.ToString(), release.Tag, release.Notes));
             Log.Info($"atualização: {current} → {release.Tag}, reiniciando");
+            await Task.Delay(1200); // let the player read it
             _singleInstance?.ReleaseMutex();
             Updater.Restart(exe);
             Shutdown();
         }
         catch (Exception ex)
         {
+            var wasDownloading = _updating;
             _updating = false;
             Log.Error("atualização", ex);
-            if (manual) Notify("Não foi possível atualizar: " + ex.Message, WinForms.ToolTipIcon.Warning);
+            if (manual || wasDownloading) Notify("Não foi possível atualizar: " + ex.Message + "\nO app continua funcionando na versão atual.", WinForms.ToolTipIcon.Warning);
         }
     }
 
@@ -364,7 +385,22 @@ public partial class App : Application
         _tray.Text = t.Length > 127 ? t[..127] : t;
     }
 
-    private void Notify(string text, WinForms.ToolTipIcon icon) => _tray?.ShowBalloonTip(4000, "Poe2 Overlay", text, icon);
+    private ToastWindow? _toast;
+    private DateTime _holdInfoUntil = DateTime.MinValue; // keeps "Atualizado ✓" on screen over routine notices
+    private ToastWindow Toast => _toast ??= new ToastWindow();
+
+    /// <summary>App messages go to our own notice: Windows balloons are often hidden while the game is in front.</summary>
+    private void Notify(string text, WinForms.ToolTipIcon icon)
+    {
+        var kind = icon switch
+        {
+            WinForms.ToolTipIcon.Error or WinForms.ToolTipIcon.Warning => ToastWindow.Kind.Warning,
+            _ => ToastWindow.Kind.Info,
+        };
+        if (kind == ToastWindow.Kind.Info && DateTime.UtcNow < _holdInfoUntil) return;
+        var title = kind == ToastWindow.Kind.Warning ? "Poe2 Overlay · atenção" : "Poe2 Overlay";
+        Dispatcher.BeginInvoke(() => Toast.ShowMessage(title, text, kind, duration: TimeSpan.FromSeconds(kind == ToastWindow.Kind.Warning ? 8 : 5)));
+    }
 
     private static void OpenPath(string path)
     {
