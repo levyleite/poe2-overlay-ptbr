@@ -9,7 +9,7 @@ namespace Poe2Overlay.App;
 
 /// <summary>
 /// The only place that turns a MANUAL press into a game interaction (ADR-002):
-/// one press → one Ctrl+Alt+C → one clipboard read → one tooltip, and
+/// one press → one Ctrl+C → one clipboard read → one tooltip, and
 /// one press → one screenshot of the inventory grid → prices drawn on it. Nothing here runs on a timer.
 /// </summary>
 internal sealed class HotkeyRouter
@@ -184,7 +184,7 @@ internal sealed class HotkeyRouter
         if (Interlocked.Exchange(ref _busy, 1) == 1) return; // ignore presses while one is in flight
         try
         {
-            var capture = await Task.Run(() => ClipboardCapture.CaptureOnce(_settings.AdvancedCopy, restorePrevious: _settings.RestoreClipboard));
+            var capture = await Task.Run(() => ClipboardCapture.CaptureOnce(_settings.CopyWithAlt, restorePrevious: _settings.RestoreClipboard));
             if (capture.Text is null)
             {
                 Log.Info($"captura falhou em {capture.ElapsedMs} ms: {capture.Error}");

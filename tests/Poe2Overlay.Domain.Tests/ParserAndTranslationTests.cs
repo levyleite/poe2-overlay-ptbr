@@ -51,6 +51,24 @@ public class ParserAndTranslationTests
         Assert.Contains("Dano com arcos aumentado em 13(6-16)%", item.ModLines);
     }
 
+    [Theory]
+    [InlineData("pt-joia-magica.txt")]
+    [InlineData("pt-unico.txt")]
+    public void Plain_copy_without_mod_tiers_parses_the_same(string fixture)
+    {
+        // Ctrl+C (no Alt) omits the "{ ... }" tier lines and the "(6-16)" ranges
+        var advanced = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture));
+        var plain = string.Join("\n", advanced.Replace("\r", "").Split('\n').Where(l => !l.TrimStart().StartsWith('{')))
+                          .Replace("(6-16)", "");
+        var a = ParseFixture(fixture);
+        Assert.True(Parser.Value.TryParse(plain, out var b, out var error), error);
+        Assert.Equal(a.Rarity, b.Rarity);
+        Assert.Equal(a.Name, b.Name);
+        Assert.Equal(a.BaseType, b.BaseType);
+        Assert.Equal(a.ItemLevel, b.ItemLevel);
+        Assert.Equal(a.Corrupted, b.Corrupted);
+    }
+
     [Fact]
     public void Parses_pt_unique_ignoring_requirement_level()
     {

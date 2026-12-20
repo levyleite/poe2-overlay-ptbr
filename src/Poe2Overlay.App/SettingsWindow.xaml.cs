@@ -97,9 +97,9 @@ public partial class SettingsWindow : Window
             (mods & ModifierKeys.Shift) != 0 ? "Shift" : null,
             name,
         }.Where(p => p is not null));
-        if (text.Equals("Ctrl+Alt+C", StringComparison.OrdinalIgnoreCase))
+        if (text.Equals("Ctrl+C", StringComparison.OrdinalIgnoreCase) || text.Equals("Ctrl+Alt+C", StringComparison.OrdinalIgnoreCase))
         {
-            ShowError("Ctrl+Alt+C é a tecla do próprio jogo que o overlay usa para copiar o item. Escolha outra.");
+            ShowError($"{text} é a tecla do jogo que o overlay usa para copiar o item. Escolha outra.");
             return;
         }
         _capturing = null;

@@ -59,7 +59,11 @@ public sealed class AppSettings
     public bool SaveScans { get; set; } = false;
 
     /// <summary>Ctrl+Alt+C (advanced copy, with tiers and ranges) instead of Ctrl+C.</summary>
-    public bool AdvancedCopy { get; set; } = true;
+    /// <summary>
+    /// Copy with Ctrl+Alt+C (adds mod tiers) instead of Ctrl+C. Off by default: in PoE2 the Alt pins the item tooltip
+    /// on screen. Plain Ctrl+C already has everything the price needs. (Replaces the old "AdvancedCopy" key.)
+    /// </summary>
+    public bool CopyWithAlt { get; set; } = false;
 
     public bool RestoreClipboard { get; set; } = true;
 
