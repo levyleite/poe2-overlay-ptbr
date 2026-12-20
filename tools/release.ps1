@@ -12,5 +12,11 @@ dotnet publish (Join-Path $root "src\Poe2Overlay.App") -c Release -r win-x64 --s
   -p:EnableCompressionInSingleFile=true -p:DebugType=none -o $out
 if ($LASTEXITCODE -ne 0) { throw "publish falhou" }
 Copy-Item (Join-Path $root "dist\LEIA-ME.txt") $out
-git -C $root add -A; git -C $root commit -m "Release v$Version" | Out-Null; git -C $root push
+# git/gh write progress to stderr; in Windows PowerShell that is not a failure, so check exit codes instead
+$ErrorActionPreference = "Continue"
+git -C $root add -A 2>$null
+git -C $root commit -q -m "Release v$Version" 2>$null
+git -C $root push -q 2>$null
+if ($LASTEXITCODE -ne 0) { throw "git push falhou" }
 gh release create "v$Version" (Join-Path $out "Poe2Overlay.exe") (Join-Path $out "LEIA-ME.txt") --title "v$Version" --notes $Notes
+if ($LASTEXITCODE -ne 0) { throw "gh release falhou" }
