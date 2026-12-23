@@ -21,12 +21,13 @@ switch (args.FirstOrDefault()?.ToLowerInvariant())
     case "leagues": return await Leagues();
     case "price" when args.Length >= 2: return await Price(args[1]);
     case "scan" when args.Length >= 6: return await Scan(args);
+    case "stash" when args.Length >= 2: return await Scan(args);
     case "runeshape" when args.Length >= 6: return await Runeshape(args);
-    case "digits" when args.Length >= 6: return await Digits(args);
+    case "digits" when args.Length >= 2: return await Digits(args);
     case "rare" when args.Length >= 2: return await Rare(args);
     case "ocr" when args.Length >= 2: return await Ocr(args[1], args.Length >= 3 ? args[2] : "pt-BR");
     default:
-        Console.WriteLine("uso: poe2ov leagues | price <arquivo.txt|-> | ocr <imagem.png> [idioma] | scan <print.png> <left> <top> <cellW> <cellH> [cols rows] | runeshape <print.png> <x> <y> <w> <h>");
+        Console.WriteLine("uso: poe2ov leagues | price <arquivo.txt|-> | ocr <imagem.png> [idioma] | stash <print.png> | scan <print.png> <left> <top> <cellW> <cellH> [cols rows] | runeshape <print.png> <x> <y> <w> <h>");
         return 2;
 }
 
@@ -87,7 +88,18 @@ static async Task<int> Scan(string[] a)
     double D(int i) => double.Parse(a[i], CultureInfo.InvariantCulture);
     var cols = a.Length > 6 ? int.Parse(a[6]) : 12;
     var rows = a.Length > 7 ? int.Parse(a[7]) : 5;
-    var grid = new GridSpec(D(2), D(3), D(4), D(5), cols, rows);
+    var shot = await ImageCodec.LoadAsync(a[1]);
+    GridSpec grid;
+    if (a[0] == "stash")
+    {
+        var area = StashLocator.TabArea(0, 0, 1080);
+        var t = Stopwatch.StartNew();
+        var found = StashLocator.Locate(shot.Crop(area), area);
+        Console.WriteLine($"baú: {(found is null ? "não encontrado" : $"{found.Left},{found.Top} {found.Columns}x{found.Rows}")} ({t.ElapsedMilliseconds} ms)");
+        if (found is null) return 1;
+        grid = found;
+    }
+    else grid = new GridSpec(D(2), D(3), D(4), D(5), cols, rows);
 
     var data = OverlayData.Load();
     using var store = new PriceStore(AppSettings.LoadOrCreate());
@@ -98,7 +110,6 @@ static async Task<int> Scan(string[] a)
         Path.Combine(AppSettings.AppDataDirectory, "icons"), new Progress<string>(Console.WriteLine));
     Console.WriteLine($"biblioteca: {lib.Candidates.Count} ícones ({sw.ElapsedMilliseconds} ms)");
 
-    var shot = await ImageCodec.LoadAsync(a[1]);
     var image = shot.Crop(grid.Bounds);
     sw.Restart();
     var cells = new InventoryScanner().Scan(image, grid, lib);
@@ -107,7 +118,7 @@ static async Task<int> Scan(string[] a)
     var val = InventoryPricer.Price(cells, book);
     Console.WriteLine($"scan {scanMs} ms + OCR {sw.ElapsedMilliseconds - scanMs} ms");
     foreach (var c in cells.Where(c => !c.Empty))
-        Console.WriteLine($"  ({c.Column,2},{c.Row}) {(c.Item is null ? "?" : c.Resolved.RefName),-32} x{c.StackSize,-4} {c.Score:0.00}/{c.SecondScore:0.00}{(c.Numeral is { } tb ? $"  [numeral: {tb}]" : "")}");
+        Console.WriteLine($"  ({c.Column,2},{c.Row}) {(c.Item is null ? "?" : c.Resolved.RefName),-32} x{c.StackSize,-4} {c.Score:0.00}/{c.SecondScore:0.00}{(c.Numeral is { } tb ? $"  [numeral: {tb}]" : "")}   <{c.Closest}>");
     Console.WriteLine($"total: {val.TotalText} · {val.Labels.Count} itens · {val.Unrecognized} não reconhecidos");
     return 0;
 }
@@ -135,8 +146,11 @@ static async Task<int> Runeshape(string[] a)
 static async Task<int> Digits(string[] a)
 {
     double D(int i) => double.Parse(a[i], CultureInfo.InvariantCulture);
-    var grid = new GridSpec(D(2), D(3), D(4), D(5), 12, 5);
-    var image = (await ImageCodec.LoadAsync(a[1])).Crop(grid.Bounds);
+    var shot = await ImageCodec.LoadAsync(a[1]);
+    var area = StashLocator.TabArea(0, 0, 1080);
+    var grid = a.Length >= 6 ? new GridSpec(D(2), D(3), D(4), D(5), 12, 5) : StashLocator.Locate(shot.Crop(area), area);
+    if (grid is null) return 1;
+    var image = shot.Crop(grid.Bounds);
     for (var row = 0; row < grid.Rows; row++)
     for (var col = 0; col < grid.Columns; col++)
     {

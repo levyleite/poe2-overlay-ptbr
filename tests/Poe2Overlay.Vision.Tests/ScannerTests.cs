@@ -252,6 +252,7 @@ public class TierAndStackTests
             [(3, 3)] = ("Chaos Orb", 5),
             [(0, 4)] = ("Blacksmiths Whetstone", 8),
             [(1, 4)] = ("Verisium", 671),
+            [(2, 4)] = ("Divine Orb", 1),
             [(5, 4)] = ("Exalted Orb", 5),
         };
         foreach (var (pos, want) in expected)

@@ -32,7 +32,7 @@ public static class InventoryPricer
             labels.Add(new CellLabel(c.Column, c.Row, refName, localName, text, total, ambiguous, c.StackSize));
         }
         var sum = labels.Sum(l => l.TotalDivine);
-        var unrecognized = cells.Count(c => !c.Empty && c.Item is null);
+        var unrecognized = cells.Count(c => !c.Empty) - labels.Count;
         return new InventoryValuation(labels, sum, PriceFormatter.Format(sum, book.ExaltedPerDivine), unrecognized);
     }
 }

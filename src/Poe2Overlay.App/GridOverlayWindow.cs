@@ -53,12 +53,12 @@ public sealed class GridOverlayWindow : Window
     /// <summary>Safe to read from any thread (the keyboard hook checks it).</summary>
     public bool IsShowing => _showing;
 
-    /// <param name="ritual">Ritual Favours: only the best price is highlighted, and the header names it below the grid
-    /// (above it the game shows the tribute).</param>
+    /// <param name="pickBest">Pick-one windows (Ritual Favours, War Spoils): only the best price is highlighted, and the header names it.</param>
+    /// <param name="headerBelow">For panels where the game shows something above the grid (tribute, stash tabs).</param>
     internal void ShowValuation(GridSpec grid, InventoryValuation valuation, TimeSpan duration, double exaltedPerDivine,
-                                ItemIcons? icons, string closeHint, bool ritual = false)
+                                ItemIcons? icons, string closeHint, string title = "Inventário", bool headerBelow = false, bool pickBest = false)
     {
-        var gridTop = ritual ? 0 : HeaderHeightDip;
+        var gridTop = headerBelow ? 0 : HeaderHeightDip;
         var bounds = grid.Bounds;
         var wasVisible = IsVisible;
         if (!wasVisible) { Opacity = 0; Left = -10000; Top = -10000; Width = 10; Height = 10; Show(); }
@@ -66,14 +66,20 @@ public sealed class GridOverlayWindow : Window
         double Dx(double px) => px / dpi.DpiScaleX;
         double Dy(double px) => px / dpi.DpiScaleY;
 
-        Left = Dx(bounds.X);
+        var ranked = valuation.Labels.Where(l => l.TotalDivine > 0).OrderByDescending(l => l.TotalDivine).ToList();
+        var header = Header(valuation, exaltedPerDivine, icons, closeHint, title, pickBest, ranked.FirstOrDefault());
+        _canvas.Children.Clear();
+        _canvas.Children.Add(header); // in the window first: it changes how text is measured
+        header.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        // a small grid (War Spoils) is narrower than its header: widen the window evenly on both sides
+        var pad = Math.Max(0, Math.Ceiling((header.DesiredSize.Width - Dx(bounds.Width)) / 2));
+
+        Left = Dx(bounds.X) - pad;
         Top = Dy(bounds.Y) - gridTop;
-        Width = Dx(bounds.Width);
+        Width = Dx(bounds.Width) + 2 * pad;
         Height = Dy(bounds.Height) + HeaderHeightDip;
 
-        _canvas.Children.Clear();
-        var ranked = valuation.Labels.Where(l => l.TotalDivine > 0).OrderByDescending(l => l.TotalDivine).ToList();
-        var highlighted = (ritual ? ranked.Where(l => l.TotalDivine >= ranked[0].TotalDivine) : InventoryPricer.TopItems(valuation.Labels, 3))
+        var highlighted = (pickBest ? ranked.Where(l => l.TotalDivine >= ranked[0].TotalDivine) : InventoryPricer.TopItems(valuation.Labels, 3))
                           .Select(l => (l.Column, l.Row)).ToHashSet();
         foreach (var label in valuation.Labels)
         {
@@ -88,22 +94,20 @@ public sealed class GridOverlayWindow : Window
                 Stroke = great ? GreatEdge : CellOutline, StrokeThickness = great ? 1.2 : 0.8,
                 Fill = great ? GreatCell : Brushes.Transparent,
             };
-            Canvas.SetLeft(outline, Dx(cell.X - bounds.X) + 1);
+            Canvas.SetLeft(outline, pad + Dx(cell.X - bounds.X) + 1);
             Canvas.SetTop(outline, gridTop + Dy(cell.Y - bounds.Y) + 1);
             _canvas.Children.Add(outline);
 
             var pill = Pill(label, exaltedPerDivine, icons, Dy(cell.Height), great, good);
             pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var w = pill.DesiredSize.Width;
-            Canvas.SetLeft(pill, Dx(cell.X - bounds.X) + (Dx(cell.Width) - w) / 2);
+            Canvas.SetLeft(pill, pad + Dx(cell.X - bounds.X) + (Dx(cell.Width) - w) / 2);
             Canvas.SetTop(pill, gridTop + Dy(cell.Y - bounds.Y) + Dy(cell.Height) - pill.DesiredSize.Height - 2);
             _canvas.Children.Add(pill);
         }
 
-        var header = Header(valuation, exaltedPerDivine, icons, closeHint, ritual, ranked.FirstOrDefault());
         Canvas.SetLeft(header, 0);
-        Canvas.SetTop(header, ritual ? Dy(bounds.Height) + 4 : 2);
-        _canvas.Children.Add(header);
+        Canvas.SetTop(header, headerBelow ? Dy(bounds.Height) + 4 : 2);
 
         _showing = true;
         if (!wasVisible) BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
@@ -145,31 +149,31 @@ public sealed class GridOverlayWindow : Window
         return pill;
     }
 
-    private static Border Header(InventoryValuation v, double exPerDiv, ItemIcons? icons, string closeHint, bool ritual, CellLabel? best)
+    private static Border Header(InventoryValuation v, double exPerDiv, ItemIcons? icons, string closeHint, string title, bool pickBest, CellLabel? best)
     {
-        var (number, currency) = PriceFormatter.Split(ritual ? best?.TotalDivine ?? 0 : v.TotalDivine, exPerDiv);
+        var (number, currency) = PriceFormatter.Split(pickBest ? best?.TotalDivine ?? 0 : v.TotalDivine, exPerDiv);
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new TextBlock
         {
-            Text = ritual ? "Ritual" : "Inventário",
+            Text = title,
             FontFamily = new FontFamily("Palatino Linotype, Constantia, Georgia"),
             FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = GoodText,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
         });
-        if (ritual)
+        if (pickBest)
             row.Children.Add(new TextBlock
             {
                 Text = best is null ? "nenhum item com preço" : $"melhor: {best.LocalName}",
                 FontSize = 13, Foreground = GoodText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
             });
-        if (!ritual || best is not null) AddPrice(row, number, currency, icons);
+        if (!pickBest || best is not null) AddPrice(row, number, currency, icons);
         row.Children.Add(new TextBlock
         {
             FontSize = 11, Foreground = CheapText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 1, 0, 0),
             Inlines =
             {
-                new Run($"{v.Labels.Count} {(ritual ? "com preço" : "itens")}"),
-                new Run(!ritual && v.Unrecognized > 0 ? $"  ·  {v.Unrecognized} sem preço" : ""),
+                new Run($"{v.Labels.Count} {(pickBest ? "com preço" : "itens")}"),
+                new Run(!pickBest && v.Unrecognized > 0 ? $"  ·  {v.Unrecognized} sem preço" : ""),
                 new Run($"  ·  {closeHint} fecha") { Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x67, 0x5E)) },
             },
         });

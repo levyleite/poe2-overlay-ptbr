@@ -11,7 +11,7 @@ public sealed record IconCandidate(string RefName, string LocalName, string Icon
                                    IReadOnlyDictionary<int, (string RefName, string LocalName)>? Tiers = null);
 
 /// <summary>
-/// Icons of 1×1 stackable items that have a price, downloaded once from the official CDN
+/// Icons of the 1×1 items, downloaded once from the official CDN
 /// (URLs come from Exiled Exchange 2's items.ndjson) and cached on disk.
 /// </summary>
 public sealed class IconLibrary
@@ -28,10 +28,12 @@ public sealed class IconLibrary
 
         // One candidate per icon URL; when several priced items share it, keep the cheapest (never overstate value).
         var groups = index.Entries
-            .Where(e => e.Namespace == ItemNameIndex.NsItem && e.Width == 1 && e.Height == 1 && e.Icon is not null)
+            .Where(e => e.Namespace == ItemNameIndex.NsItem && e.Width == 1 && e.Height == 1 && e.Icon is not null && !IsDuplicate(e.RefName))
             .Select(e => (Entry: e, Ok: book.TryGetStackable(e.RefName, out var p), Price: p))
-            .Where(x => x.Ok)
             .GroupBy(x => x.Entry.Icon!)
+            // Items without a price take part too, so that they are recognized as such instead of taking the price of a
+            // look-alike. When an icon is shared, only its priced items count.
+            .SelectMany(g => (g.Any(x => x.Ok) ? g.Where(x => x.Ok) : g).GroupBy(x => x.Entry.Icon!))
             .ToList();
 
         var candidates = new List<IconCandidate>(groups.Count);
@@ -39,7 +41,7 @@ public sealed class IconLibrary
         using var gate = new SemaphoreSlim(4);
         var tasks = groups.Select(async g =>
         {
-            var pick = g.OrderBy(x => x.Price.DivineValue).First();
+            var pick = g.OrderBy(x => x.Ok ? x.Price!.DivineValue : 0).First();
             var distinctNames = g.Select(x => x.Entry.RefName).Distinct().Count();
             var path = Path.Combine(cacheDirectory, Hash(g.Key) + ".png");
             await gate.WaitAsync(ct);
@@ -69,6 +71,10 @@ public sealed class IconLibrary
         progress?.Report($"ícones: {candidates.Count} ({downloaded} baixados agora)");
         return new IconLibrary(candidates);
     }
+
+    /// <summary>Entries that are not real drops but look exactly like a priced item (they would tie with it).</summary>
+    private static bool IsDuplicate(string refName) =>
+        refName.StartsWith("[DNT", StringComparison.Ordinal) || refName is "Uncut Skill Gem" or "Uncut Support Gem" or "Uncut Spirit Gem";
 
     /// <summary>"X", "Greater X", "Perfect X" (and "Lesser X") sharing one icon → strokes 0 / 2 / 3 (/ 1).</summary>
     internal static IReadOnlyDictionary<int, (string, string)>? TiersOf(IEnumerable<(string RefName, string LocalName)> items)

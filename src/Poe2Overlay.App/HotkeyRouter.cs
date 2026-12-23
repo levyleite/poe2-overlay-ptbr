@@ -25,6 +25,9 @@ internal sealed class HotkeyRouter
     private readonly Func<PixelRect> _expeditionRegion;
     private readonly GridOverlayWindow _ritualOverlay;
     private readonly Func<GridSpec> _ritualGrid;
+    private readonly Func<GridSpec> _warSpoilsGrid;
+    private readonly GridOverlayWindow _stashOverlay;
+    private readonly Func<PixelRect> _stashArea;
     private RuneshapeReader? _runeshape;
     private readonly Func<IconLibrary?> _icons;
     private readonly Func<ItemIcons?> _itemIcons;
@@ -38,7 +41,8 @@ internal sealed class HotkeyRouter
 
     public HotkeyRouter(AppSettings settings, PriceCheckService priceCheck, PriceStore prices, OverlayWindow overlay,
                         GridOverlayWindow gridOverlay, ExpeditionOverlayWindow expedition, Func<PixelRect> expeditionRegion,
-                        GridOverlayWindow ritualOverlay, Func<GridSpec> ritualGrid,
+                        GridOverlayWindow ritualOverlay, Func<GridSpec> ritualGrid, Func<GridSpec> warSpoilsGrid,
+                        GridOverlayWindow stashOverlay, Func<PixelRect> stashArea,
                         Func<IconLibrary?> icons, Func<ItemIcons?> itemIcons, HttpClient http,
                         Action<string> notify, Dispatcher ui)
     {
@@ -51,6 +55,9 @@ internal sealed class HotkeyRouter
         _expeditionRegion = expeditionRegion;
         _ritualOverlay = ritualOverlay;
         _ritualGrid = ritualGrid;
+        _warSpoilsGrid = warSpoilsGrid;
+        _stashOverlay = stashOverlay;
+        _stashArea = stashArea;
         _icons = icons;
         _itemIcons = itemIcons;
         _http = http;
@@ -72,7 +79,7 @@ internal sealed class HotkeyRouter
     /// <summary>Handler for the manual inventory press: toggle, calibrate, or scan once.</summary>
     public async void OnInventoryPressed(ScreenPoint cursor)
     {
-        if (_gridOverlay.IsShowing) { _gridOverlay.HideOverlay(); return; }
+        if (_gridOverlay.IsShowing || _stashOverlay.IsShowing) { _gridOverlay.HideOverlay(); _stashOverlay.HideOverlay(); return; }
 
         if (IsCalibrating || _settings.InventoryGrid is null)
         {
@@ -109,7 +116,10 @@ internal sealed class HotkeyRouter
             var gs = _settings.InventoryGrid;
             var grid = new GridSpec(gs.Left, gs.Top, gs.CellWidth, gs.CellHeight, gs.Columns, gs.Rows);
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var image = ScreenCapture.CaptureOnce(grid.Bounds); // the ONE screen read for this press
+            var stashArea = _stashArea();
+            var area = grid.Bounds.Union(stashArea);
+            var shot = ScreenCapture.CaptureOnce(area); // the ONE screen read for this press
+            var image = shot.Crop(grid.Bounds.RelativeTo(area));
             var captureMs = sw.ElapsedMilliseconds;
             var cells = await Task.Run(() => _scanner.Scan(image, grid, icons));
             _stackReader ??= new StackCountReader();
@@ -120,6 +130,7 @@ internal sealed class HotkeyRouter
             _gridOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
                 book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.InventoryHotkey));
             if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation);
+            await PriceStashAsync(shot, area, stashArea, icons, book);
         }
         catch (Exception ex)
         {
@@ -129,12 +140,38 @@ internal sealed class HotkeyRouter
         finally { Interlocked.Exchange(ref _busy, 0); }
     }
 
+    /// <summary>The stash tab, if one is open, from the image already captured by <see cref="OnInventoryPressed"/>.</summary>
+    private async Task PriceStashAsync(PixelImage shot, PixelRect area, PixelRect stashArea, IconLibrary icons, PriceBook book)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ritual = _ritualGrid();
+        var (grid, image, cells) = await Task.Run(() =>
+        {
+            // the Ritual window overlaps the same place and has its own key
+            if (GridDetector.IsOpen(shot.Crop(ritual.Bounds.RelativeTo(area)), ritual)) return default;
+            var tab = shot.Crop(stashArea.RelativeTo(area));
+            if (StashLocator.Locate(tab, stashArea) is not { } g) return default;
+            var img = shot.Crop(g.Bounds.RelativeTo(area));
+            return (g, img, _scanner.Scan(img, g, icons));
+        });
+        if (grid is null) return;
+        await _stackReader!.ReadAsync(image, grid, cells);
+        var valuation = InventoryPricer.Price(cells, book);
+        Log.Info($"baú ({(grid.IsRegular ? $"{grid.Columns}×{grid.Rows}" : "aba especial")}): {valuation.Labels.Count} itens, " +
+                 $"{valuation.Unrecognized} sem preço, total {valuation.TotalText} ({sw.ElapsedMilliseconds} ms)");
+        // nothing we can price: not a stash tab, or one we cannot read (quad); a "total 0" would mislead
+        if (valuation.Labels.Count == 0) return;
+        _stashOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
+            book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.InventoryHotkey), "Baú", headerBelow: true);
+        if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation, "bau-");
+    }
+
     private string CloseHint(string hotkey) => string.Join(" / ", new[] { hotkey }.Concat(
         _settings.OverlayCloseKeys.Select(k => k.Equals("Escape", StringComparison.OrdinalIgnoreCase) ? "Esc" : k)));
 
     /// <summary>
-    /// Handler for the manual rewards press: one screenshot covering both panels → a price per reward of the one that
-    /// is open (Ritual Favours if its grid is there, otherwise the Expedition Runeshape list).
+    /// Handler for the manual rewards press: one screenshot covering all the panels → a price per reward of the one that
+    /// is open (Ritual Favours or War Spoils if its grid is there, otherwise the Expedition Runeshape list).
     /// </summary>
     public async void OnExpeditionPressed()
     {
@@ -148,13 +185,14 @@ internal sealed class HotkeyRouter
         {
             var region = _expeditionRegion();
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var ritualGrid = _ritualGrid();
-            var area = region.Union(ritualGrid.Bounds);
+            var windows = new[] { (Title: "Ritual", Grid: _ritualGrid()), (Title: "War Spoils", Grid: _warSpoilsGrid()) };
+            var area = windows.Aggregate(region, (r, w) => r.Union(w.Grid.Bounds));
             var shot = ScreenCapture.CaptureOnce(area); // the ONE screen read for this press
-            var ritualImage = shot.Crop(ritualGrid.Bounds.RelativeTo(area));
-            if (GridDetector.IsOpen(ritualImage, ritualGrid))
+            foreach (var (title, grid) in windows)
             {
-                await PriceRitualAsync(ritualImage, ritualGrid, book, sw);
+                var gridImage = shot.Crop(grid.Bounds.RelativeTo(area));
+                if (!GridDetector.IsOpen(gridImage, grid)) continue;
+                await PriceRewardGridAsync(gridImage, grid, title, book, sw);
                 return;
             }
             var image = shot.Crop(region.RelativeTo(area));
@@ -166,14 +204,14 @@ internal sealed class HotkeyRouter
         }
         catch (Exception ex)
         {
-            Log.Error("expedition/ritual", ex);
+            Log.Error("recompensas", ex);
             _notify("Erro ao ler o painel de recompensas: " + ex.Message);
         }
         finally { Interlocked.Exchange(ref _busy, 0); }
     }
 
-    /// <summary>Ritual Favours, from the image already captured by <see cref="OnExpeditionPressed"/>.</summary>
-    private async Task PriceRitualAsync(PixelImage image, GridSpec grid, PriceBook book, System.Diagnostics.Stopwatch sw)
+    /// <summary>Ritual Favours or War Spoils, from the image already captured by <see cref="OnExpeditionPressed"/>.</summary>
+    private async Task PriceRewardGridAsync(PixelImage image, GridSpec grid, string title, PriceBook book, System.Diagnostics.Stopwatch sw)
     {
         var icons = _icons();
         if (icons is null) { _notify("Ainda carregando os ícones, tente em alguns segundos."); return; }
@@ -181,10 +219,10 @@ internal sealed class HotkeyRouter
         _stackReader ??= new StackCountReader();
         await _stackReader.ReadAsync(image, grid, cells);
         var valuation = InventoryPricer.Price(cells, book);
-        Log.Info($"ritual: {valuation.Labels.Count} itens com preço, melhor {valuation.Labels.MaxBy(l => l.TotalDivine)?.RefName ?? "-"} ({sw.ElapsedMilliseconds} ms)");
+        Log.Info($"{title}: {valuation.Labels.Count} itens com preço, melhor {valuation.Labels.MaxBy(l => l.TotalDivine)?.RefName ?? "-"} ({sw.ElapsedMilliseconds} ms)");
         _ritualOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
-            book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.ExpeditionHotkey), ritual: true);
-        if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation, "ritual-");
+            book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.ExpeditionHotkey), title, headerBelow: true, pickBest: true);
+        if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation, title.ToLowerInvariant().Replace(' ', '-') + "-");
     }
 
     private static async Task SaveExpeditionAsync(PixelImage image, IReadOnlyList<RuneshapeLine> lines)

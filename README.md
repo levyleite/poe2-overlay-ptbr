@@ -28,14 +28,16 @@ lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o tot
 - Os 3 itens mais valiosos ficam destacados. Divine, Exalted e Chaos Orb normais mostram preço e entram no total, mas não no destaque.
 - 1920×1080 já vem calibrado. Outra resolução, ou preços desalinhados: bandeja → **Calibrar inventário**
   (mouse no centro do quadrado superior esquerdo → tecla; no inferior direito → tecla).
+- Com o **baú** aberto, o mesmo print lê também a aba atual: normal (12×12) ou especial (moedas, Ritual, Abismo etc.,
+  achadas pelo fundo azul de cada quadradinho com item). Um clique fecha, porque trocar de aba deixa os preços velhos. Aba quad (24×24) ainda não é confiável.
 - Itens que dividem o mesmo ícone (Exalted / Greater / Perfect, níveis de gema bruta) mostram o preço do mais barato com "+".
 - Equipamentos, joias, waystones e itens grandes não são precificados neste modo (use Ctrl+D no item).
 - Cada leitura fica salva em `%APPDATA%\Poe2OverlayPtBr\scans` (`SaveScans`) para ajustar o reconhecimento.
 
-## Recompensas do Expedition e do Ritual (Ctrl+Shift+E)
-Com o painel "Runeshape Combinations" (Expedition) ou a janela "Favours" (Ritual) aberta, a mesma tecla tira **um** print,
-descobre qual dos dois está aberto e escreve o preço nas recompensas, destacando a melhor. Um clique, Esc ou a tecla de novo fecha.
-- No Ritual entram os itens 1×1 (omens, moedas etc.). Equipamentos: use Ctrl+D no item.
+## Recompensas do Expedition, do Ritual e do War Spoils (Ctrl+Shift+E)
+Com o painel "Runeshape Combinations" (Expedition) ou a janela "Favours" (Ritual) ou "War Spoils" aberta, a mesma tecla tira **um** print,
+descobre qual delas está aberta e escreve o preço nas recompensas, destacando a melhor. Um clique, Esc ou a tecla de novo fecha.
+- No Ritual e no War Spoils entram os itens 1×1 (omens, moedas etc.). Equipamentos: use Ctrl+D no item.
 - Se a grade do Ritual não for encontrada na sua resolução, ajuste `RitualGrid` no `settings.json` (`Left`, `Top`, `CellWidth`, `CellHeight`, `Columns` 12, `Rows` 10).
 
 ## Ferramenta de linha de comando (sem o jogo)

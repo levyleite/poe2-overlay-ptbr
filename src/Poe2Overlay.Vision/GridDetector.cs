@@ -16,10 +16,13 @@ public static class GridDetector
     public static bool IsOpen(PixelImage gridImage, GridSpec grid) => LineScore(gridImage, grid) >= OpenThreshold;
 
     /// <summary>Fraction of the inner cell borders that show a line brighter than both of its sides.</summary>
-    public static double LineScore(PixelImage image, GridSpec grid)
+    public static double LineScore(PixelImage image, GridSpec grid) => LineScore(image, grid, grid.Bounds);
+
+    /// <param name="area">What the image shows, when it is larger than the grid.</param>
+    public static double LineScore(PixelImage image, GridSpec grid, PixelRect area)
     {
-        var offX = grid.Left - Math.Floor(grid.Left);
-        var offY = grid.Top - Math.Floor(grid.Top);
+        var offX = grid.Left - area.X;
+        var offY = grid.Top - area.Y;
         var side = Math.Max(3, (int)Math.Round(grid.CellWidth * 0.08));
         int hits = 0, total = 0;
 

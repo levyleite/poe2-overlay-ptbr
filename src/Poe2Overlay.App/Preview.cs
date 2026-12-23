@@ -83,17 +83,31 @@ internal static class Preview
             Save((FrameworkElement)layer.Content, Path.Combine(outDir, "inventory-layer.png"), layer.Width, layer.Height);
             layer.HideOverlay();
 
-            var ritualGrid = GridSpec.RitualFavours(0, 0, 1080);
-            var ritualImage = shot.Crop(ritualGrid.Bounds);
-            if (GridDetector.IsOpen(ritualImage, ritualGrid))
+            foreach (var (title, ritualGrid) in new[] { ("Ritual", GridSpec.RitualFavours(0, 0, 1080)), ("War Spoils", GridSpec.WarSpoils(0, 0, 1080)) })
             {
+                var ritualImage = shot.Crop(ritualGrid.Bounds);
+                if (!GridDetector.IsOpen(ritualImage, ritualGrid)) continue;
                 var ritualCells = new InventoryScanner().Scan(ritualImage, ritualGrid, library);
                 await new StackCountReader().ReadAsync(ritualImage, ritualGrid, ritualCells);
                 layer.ShowValuation(ritualGrid, InventoryPricer.Price(ritualCells, book), TimeSpan.FromSeconds(30),
-                    book.ExaltedPerDivine, icons, "Ctrl+Shift+E / Esc / I", ritual: true);
+                    book.ExaltedPerDivine, icons, "Ctrl+Shift+E / Esc / I", title, headerBelow: true, pickBest: true);
                 layer.BeginAnimation(UIElement.OpacityProperty, null);
                 layer.Opacity = 1;
-                Save((FrameworkElement)layer.Content, Path.Combine(outDir, "ritual-layer.png"), layer.Width, layer.Height);
+                Save((FrameworkElement)layer.Content, Path.Combine(outDir, "reward-layer.png"), layer.Width, layer.Height);
+                layer.HideOverlay();
+            }
+
+            var stashArea = StashLocator.TabArea(0, 0, 1080);
+            if (StashLocator.Locate(shot.Crop(stashArea), stashArea) is { } stash)
+            {
+                var stashImage = shot.Crop(stash.Bounds);
+                var stashCells = new InventoryScanner().Scan(stashImage, stash, library);
+                await new StackCountReader().ReadAsync(stashImage, stash, stashCells);
+                layer.ShowValuation(stash, InventoryPricer.Price(stashCells, book), TimeSpan.FromSeconds(30),
+                    book.ExaltedPerDivine, icons, "Ctrl+Shift+D / Esc / I", "Baú", headerBelow: true);
+                layer.BeginAnimation(UIElement.OpacityProperty, null);
+                layer.Opacity = 1;
+                Save((FrameworkElement)layer.Content, Path.Combine(outDir, "stash-layer.png"), layer.Width, layer.Height);
                 layer.HideOverlay();
             }
         }

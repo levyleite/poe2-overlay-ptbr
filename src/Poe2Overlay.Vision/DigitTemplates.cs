@@ -10,7 +10,8 @@ internal static class DigitTemplates
     public const int W = 8, H = 12;
     public const double MaxDistance = 0.16, MinLead = 0.08;
 
-    // 1080p glyphs, captured with poe2ov digits <print> ... (no 9 yet: a 9 falls back to OCR)
+    // 1080p glyphs, captured with poe2ov digits <print> .... The thin joints of the 9 are not white
+    // enough, so it always comes as two pieces, left (L) and right (R)
     private static readonly (char Digit, double Aspect, double[] Map)[] Known = Parse(new (char, string)[]
     {
         ('0', "32:00b88fb0086227eb493003cff400004ff400004ff400004ff400004ff400004fff40004fff400394be7446800bfffb00"),
@@ -22,6 +23,8 @@ internal static class DigitTemplates
         ('6', "29:0008fb0000b80000086200000b400000be400000ff404860ff4049d8ff4004ffff4004ffbe4004eb0b4004b000bffb00"),
         ('7', "20:ffffffff4444449f0000288800004f8000036b60000bb000000bb000000bb0000488600008f4000048b30000f8000000"),
         ('8', "23:004ff4000bb00bffbeb0037fffb000144ceb0000069f88600688ffd84980befff40008cff400004ff400004f0bffffb0"),
+        ('L', "20:004ff400004ff400004ff400004ff400ffb00000ffb00000ffb00000ffb00000fffff400fffff400004fffff004fffff"),
+        ('R', "1a:00ff00000044bb000000ff000000ff880000ffff0000ffff0000ff000000ff000000ff000088ff0044ffbb00ffff0000"),
     });
 
     public static string Signature(List<int> pixels, int imageWidth, int x0, int x1, int y0, int y1)
@@ -63,7 +66,7 @@ internal static class DigitTemplates
             if (best.Count > 1 && best[1].D - best[0].D < MinLead) return false;
             digits[i] = best[0].Digit;
         }
-        return int.TryParse(new string(digits), out value) && value > 0;
+        return int.TryParse(new string(digits).Replace("LR", "9"), out value) && value > 0;
     }
 
     private static double Distance(double[] a, double[] b)
