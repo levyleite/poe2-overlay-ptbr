@@ -25,6 +25,7 @@ Configurações: `%APPDATA%\Poe2OverlayPtBr\settings.json` (reinicie o app após
 ## Modo inventário (Ctrl+Shift+D)
 Com o inventário aberto, **Ctrl+Shift+D** tira **um** print da grade (12×5), reconhece os itens 1×1 pelo ícone oficial,
 lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o total no topo. Ctrl+Shift+D de novo fecha.
+- Os 3 itens mais valiosos ficam destacados. Divine, Exalted e Chaos Orb normais mostram preço e entram no total, mas não no destaque.
 - 1920×1080 já vem calibrado. Outra resolução, ou preços desalinhados: bandeja → **Calibrar inventário**
   (mouse no centro do quadrado superior esquerdo → tecla; no inferior direito → tecla).
 - Itens que dividem o mesmo ícone (Exalted / Greater / Perfect, níveis de gema bruta) mostram o preço do mais barato com "+".

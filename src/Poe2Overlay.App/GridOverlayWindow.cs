@@ -73,7 +73,7 @@ public sealed class GridOverlayWindow : Window
 
         _canvas.Children.Clear();
         var ranked = valuation.Labels.Where(l => l.TotalDivine > 0).OrderByDescending(l => l.TotalDivine).ToList();
-        var highlighted = (ritual ? ranked.Where(l => l.TotalDivine >= ranked[0].TotalDivine) : ranked.Take(3))
+        var highlighted = (ritual ? ranked.Where(l => l.TotalDivine >= ranked[0].TotalDivine) : InventoryPricer.TopItems(valuation.Labels, 3))
                           .Select(l => (l.Column, l.Row)).ToHashSet();
         foreach (var label in valuation.Labels)
         {

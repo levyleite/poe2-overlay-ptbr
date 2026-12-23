@@ -8,6 +8,17 @@ public sealed record InventoryValuation(IReadOnlyList<CellLabel> Labels, double 
 
 public static class InventoryPricer
 {
+    /// <summary>Money everybody already knows is worth keeping. Greater / Perfect versions are not in this list.</summary>
+    private static readonly HashSet<string> CommonCurrency = ["Divine Orb", "Exalted Orb", "Chaos Orb"];
+
+    /// <summary>
+    /// The inventory cells to highlight: the most valuable ones, skipping <see cref="CommonCurrency"/> so it does not
+    /// hide the items worth noticing. A cell whose tier could not be read may be a Greater / Perfect one, so it stays.
+    /// </summary>
+    public static IReadOnlyList<CellLabel> TopItems(IEnumerable<CellLabel> labels, int count) =>
+        labels.Where(l => l.TotalDivine > 0 && (l.Ambiguous || !CommonCurrency.Contains(l.RefName)))
+              .OrderByDescending(l => l.TotalDivine).Take(count).ToList();
+
     public static InventoryValuation Price(IReadOnlyList<CellMatch> cells, PriceBook book)
     {
         var labels = new List<CellLabel>();
