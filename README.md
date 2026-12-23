@@ -31,6 +31,12 @@ lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o tot
 - Equipamentos, joias, waystones e itens grandes não são precificados neste modo (use Ctrl+D no item).
 - Cada leitura fica salva em `%APPDATA%\Poe2OverlayPtBr\scans` (`SaveScans`) para ajustar o reconhecimento.
 
+## Recompensas do Expedition e do Ritual (Ctrl+Shift+E)
+Com o painel "Runeshape Combinations" (Expedition) ou a janela "Favours" (Ritual) aberta, a mesma tecla tira **um** print,
+descobre qual dos dois está aberto e escreve o preço nas recompensas, destacando a melhor. Um clique, Esc ou a tecla de novo fecha.
+- No Ritual entram os itens 1×1 (omens, moedas etc.). Equipamentos: use Ctrl+D no item.
+- Se a grade do Ritual não for encontrada na sua resolução, ajuste `RitualGrid` no `settings.json` (`Left`, `Top`, `CellWidth`, `CellHeight`, `Columns` 12, `Rows` 10).
+
 ## Ferramenta de linha de comando (sem o jogo)
 ```
 poe2ov leagues

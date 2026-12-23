@@ -23,6 +23,13 @@ public sealed record GridSpec(double Left, double Top, double CellWidth, double 
     public PixelRect CellOnScreen(int col, int row) =>
         new((int)Math.Round(Left + col * CellWidth), (int)Math.Round(Top + row * CellHeight), (int)Math.Round(CellWidth), (int)Math.Round(CellHeight));
 
+    /// <summary>The Ritual "Favours" window, measured at 1920×1080; the game UI scales with the screen height.</summary>
+    public static GridSpec RitualFavours(int screenX, int screenY, int screenHeight)
+    {
+        var k = screenHeight / 1080.0;
+        return new GridSpec(screenX + 306.6 * k, screenY + 266.3 * k, 52.62 * k, 52.7 * k, 12, 10);
+    }
+
     /// <summary>From the centres of the top-left and bottom-right cells (calibration by pointing).</summary>
     public static GridSpec FromCellCenters(int x1, int y1, int x2, int y2, int columns, int rows)
     {

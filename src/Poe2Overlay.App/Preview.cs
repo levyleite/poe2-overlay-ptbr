@@ -82,6 +82,20 @@ internal static class Preview
             layer.Opacity = 1;
             Save((FrameworkElement)layer.Content, Path.Combine(outDir, "inventory-layer.png"), layer.Width, layer.Height);
             layer.HideOverlay();
+
+            var ritualGrid = GridSpec.RitualFavours(0, 0, 1080);
+            var ritualImage = shot.Crop(ritualGrid.Bounds);
+            if (GridDetector.IsOpen(ritualImage, ritualGrid))
+            {
+                var ritualCells = new InventoryScanner().Scan(ritualImage, ritualGrid, library);
+                await new StackCountReader().ReadAsync(ritualImage, ritualGrid, ritualCells);
+                layer.ShowValuation(ritualGrid, InventoryPricer.Price(ritualCells, book), TimeSpan.FromSeconds(30),
+                    book.ExaltedPerDivine, icons, "Ctrl+Shift+E / Esc / I", ritual: true);
+                layer.BeginAnimation(UIElement.OpacityProperty, null);
+                layer.Opacity = 1;
+                Save((FrameworkElement)layer.Content, Path.Combine(outDir, "ritual-layer.png"), layer.Width, layer.Height);
+                layer.HideOverlay();
+            }
         }
     }
 

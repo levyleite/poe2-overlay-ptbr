@@ -4,6 +4,15 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
 {
     public int Right => X + Width;
     public int Bottom => Y + Height;
+
+    public PixelRect Union(PixelRect o)
+    {
+        int x = Math.Min(X, o.X), y = Math.Min(Y, o.Y);
+        return new PixelRect(x, y, Math.Max(Right, o.Right) - x, Math.Max(Bottom, o.Bottom) - y);
+    }
+
+    /// <summary>The same rectangle relative to the top-left corner of <paramref name="origin"/>.</summary>
+    public PixelRect RelativeTo(PixelRect origin) => new(X - origin.X, Y - origin.Y, Width, Height);
 }
 
 /// <summary>32-bit BGRA image in memory (top-down rows, alpha in byte 3).</summary>

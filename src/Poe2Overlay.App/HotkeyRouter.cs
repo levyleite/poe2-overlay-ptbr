@@ -23,6 +23,8 @@ internal sealed class HotkeyRouter
     private readonly GridOverlayWindow _gridOverlay;
     private readonly ExpeditionOverlayWindow _expedition;
     private readonly Func<PixelRect> _expeditionRegion;
+    private readonly GridOverlayWindow _ritualOverlay;
+    private readonly Func<GridSpec> _ritualGrid;
     private RuneshapeReader? _runeshape;
     private readonly Func<IconLibrary?> _icons;
     private readonly Func<ItemIcons?> _itemIcons;
@@ -36,6 +38,7 @@ internal sealed class HotkeyRouter
 
     public HotkeyRouter(AppSettings settings, PriceCheckService priceCheck, PriceStore prices, OverlayWindow overlay,
                         GridOverlayWindow gridOverlay, ExpeditionOverlayWindow expedition, Func<PixelRect> expeditionRegion,
+                        GridOverlayWindow ritualOverlay, Func<GridSpec> ritualGrid,
                         Func<IconLibrary?> icons, Func<ItemIcons?> itemIcons, HttpClient http,
                         Action<string> notify, Dispatcher ui)
     {
@@ -46,6 +49,8 @@ internal sealed class HotkeyRouter
         _gridOverlay = gridOverlay;
         _expedition = expedition;
         _expeditionRegion = expeditionRegion;
+        _ritualOverlay = ritualOverlay;
+        _ritualGrid = ritualGrid;
         _icons = icons;
         _itemIcons = itemIcons;
         _http = http;
@@ -112,9 +117,8 @@ internal sealed class HotkeyRouter
             var valuation = InventoryPricer.Price(cells, book);
             Log.Info($"inventário: {valuation.Labels.Count} itens, {valuation.Unrecognized} não reconhecidos, total {valuation.TotalText} " +
                      $"(captura {captureMs} ms, total {sw.ElapsedMilliseconds} ms)");
-            var closeHint = string.Join(" / ", new[] { _settings.InventoryHotkey }.Concat(_settings.OverlayCloseKeys.Select(k => k.Equals("Escape", StringComparison.OrdinalIgnoreCase) ? "Esc" : k)));
             _gridOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
-                book.ExaltedPerDivine, _itemIcons(), closeHint);
+                book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.InventoryHotkey));
             if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation);
         }
         catch (Exception ex)
@@ -125,9 +129,16 @@ internal sealed class HotkeyRouter
         finally { Interlocked.Exchange(ref _busy, 0); }
     }
 
-    /// <summary>Handler for the manual Expedition press: one screenshot of the Runeshape panel → a price per reward.</summary>
+    private string CloseHint(string hotkey) => string.Join(" / ", new[] { hotkey }.Concat(
+        _settings.OverlayCloseKeys.Select(k => k.Equals("Escape", StringComparison.OrdinalIgnoreCase) ? "Esc" : k)));
+
+    /// <summary>
+    /// Handler for the manual rewards press: one screenshot covering both panels → a price per reward of the one that
+    /// is open (Ritual Favours if its grid is there, otherwise the Expedition Runeshape list).
+    /// </summary>
     public async void OnExpeditionPressed()
     {
+        if (_ritualOverlay.IsShowing) { _ritualOverlay.HideOverlay(); return; }
         if (_expedition.IsShowing) { _expedition.HideOverlay(); return; }
         if (_settings.RequireGameForeground && !GameWindow.IsForeground(_settings.GameWindowTitle)) return;
         var book = _prices.Current;
@@ -137,7 +148,16 @@ internal sealed class HotkeyRouter
         {
             var region = _expeditionRegion();
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var image = ScreenCapture.CaptureOnce(region); // the ONE screen read for this press
+            var ritualGrid = _ritualGrid();
+            var area = region.Union(ritualGrid.Bounds);
+            var shot = ScreenCapture.CaptureOnce(area); // the ONE screen read for this press
+            var ritualImage = shot.Crop(ritualGrid.Bounds.RelativeTo(area));
+            if (GridDetector.IsOpen(ritualImage, ritualGrid))
+            {
+                await PriceRitualAsync(ritualImage, ritualGrid, book, sw);
+                return;
+            }
+            var image = shot.Crop(region.RelativeTo(area));
             _runeshape ??= new RuneshapeReader();
             var lines = await _runeshape.ReadAsync(image, book);
             Log.Info($"expedition: {lines.Count} linhas, melhor {lines.FirstOrDefault(l => l.IsBest)?.Name ?? "-"} ({sw.ElapsedMilliseconds} ms)");
@@ -146,10 +166,25 @@ internal sealed class HotkeyRouter
         }
         catch (Exception ex)
         {
-            Log.Error("expedition", ex);
-            _notify("Erro ao ler o painel do Expedition: " + ex.Message);
+            Log.Error("expedition/ritual", ex);
+            _notify("Erro ao ler o painel de recompensas: " + ex.Message);
         }
         finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    /// <summary>Ritual Favours, from the image already captured by <see cref="OnExpeditionPressed"/>.</summary>
+    private async Task PriceRitualAsync(PixelImage image, GridSpec grid, PriceBook book, System.Diagnostics.Stopwatch sw)
+    {
+        var icons = _icons();
+        if (icons is null) { _notify("Ainda carregando os ícones, tente em alguns segundos."); return; }
+        var cells = await Task.Run(() => _scanner.Scan(image, grid, icons));
+        _stackReader ??= new StackCountReader();
+        await _stackReader.ReadAsync(image, grid, cells);
+        var valuation = InventoryPricer.Price(cells, book);
+        Log.Info($"ritual: {valuation.Labels.Count} itens com preço, melhor {valuation.Labels.MaxBy(l => l.TotalDivine)?.RefName ?? "-"} ({sw.ElapsedMilliseconds} ms)");
+        _ritualOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
+            book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.ExpeditionHotkey), ritual: true);
+        if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation, "ritual-");
     }
 
     private static async Task SaveExpeditionAsync(PixelImage image, IReadOnlyList<RuneshapeLine> lines)
@@ -166,13 +201,13 @@ internal sealed class HotkeyRouter
         catch (Exception ex) { Log.Error("salvar expedition", ex); }
     }
 
-    private static async Task SaveScanAsync(PixelImage image, IReadOnlyList<CellMatch> cells, InventoryValuation valuation)
+    private static async Task SaveScanAsync(PixelImage image, IReadOnlyList<CellMatch> cells, InventoryValuation valuation, string prefix = "")
     {
         try
         {
             var dir = Path.Combine(AppSettings.AppDataDirectory, "scans");
             Directory.CreateDirectory(dir);
-            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var stamp = prefix + DateTime.Now.ToString("yyyyMMdd-HHmmss");
             await ImageCodec.SavePngAsync(image, Path.Combine(dir, stamp + ".png"));
             var lines = cells.Select(c => $"{c.Column},{c.Row}\t{(c.Empty ? "vazio" : c.Item?.RefName ?? "?")}\tx{c.StackSize}\t{c.Score:0.000}\t{c.SecondScore:0.000}");
             await File.WriteAllLinesAsync(Path.Combine(dir, stamp + ".txt"), lines.Append($"total\t{valuation.TotalText}"));

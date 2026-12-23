@@ -22,6 +22,7 @@ public partial class App : Application
     private PriceStore _prices = null!;
     private OverlayWindow _overlay = null!;
     private GridOverlayWindow _gridOverlay = null!;
+    private GridOverlayWindow _ritualOverlay = null!;
     private ExpeditionOverlayWindow _expedition = null!;
     private OverlayData _data = null!;
     private volatile IconLibrary? _icons;
@@ -80,11 +81,14 @@ public partial class App : Application
             new WindowInteropHelper(_overlay).EnsureHandle();
             _gridOverlay = new GridOverlayWindow();
             new WindowInteropHelper(_gridOverlay).EnsureHandle();
+            _ritualOverlay = new GridOverlayWindow();
+            new WindowInteropHelper(_ritualOverlay).EnsureHandle();
             _expedition = new ExpeditionOverlayWindow();
             new WindowInteropHelper(_expedition).EnsureHandle();
             _cdnHttp = PoeNinjaClient.CreateHttpClient(_settings.UserAgent);
             _itemIcons = new ItemIcons(_data.Indexes.First(i => i.Language == "en"), Path.Combine(AppSettings.AppDataDirectory, "icons"));
-            _router = new HotkeyRouter(_settings, priceCheck, _prices, _overlay, _gridOverlay, _expedition, ExpeditionRegion, () => _icons, () => _itemIcons, _cdnHttp,
+            _router = new HotkeyRouter(_settings, priceCheck, _prices, _overlay, _gridOverlay, _expedition, ExpeditionRegion,
+                _ritualOverlay, RitualGrid, () => _icons, () => _itemIcons, _cdnHttp,
                 text => Notify(text, WinForms.ToolTipIcon.Info), Dispatcher);
         }
         catch (Exception ex)
@@ -130,8 +134,12 @@ public partial class App : Application
             if (button == _priceButton) Dispatcher.BeginInvoke(() => _router.OnPriceCheckPressed(point));
         };
         _mouseHook.Moved += OnMouseMoved;
-        // picking a reward (or closing the panel) is a click: the Expedition prices no longer apply
-        _mouseHook.Clicked += _ => { if (_expedition.IsShowing) Dispatcher.BeginInvoke(() => _expedition.HideOverlay()); };
+        // picking (or rerolling) a reward, or closing the panel, is a click: the Expedition / Ritual prices no longer apply
+        _mouseHook.Clicked += _ =>
+        {
+            if (_expedition.IsShowing || _ritualOverlay.IsShowing)
+                Dispatcher.BeginInvoke(() => { _expedition.HideOverlay(); _ritualOverlay.HideOverlay(); });
+        };
         try { _mouseHook.Start(); }
         catch (Exception ex) { Log.Error("mouse hook", ex); }
 
@@ -142,8 +150,8 @@ public partial class App : Application
             _keyboardHook = new KeyboardHook();
             _keyboardHook.KeyDown += vk =>
             {
-                if (_closeKeys.Contains(vk) && (_gridOverlay.IsShowing || _expedition.IsShowing || _overlay.Anchor is not null))
-                    Dispatcher.BeginInvoke(() => { _gridOverlay.HideOverlay(); _expedition.HideOverlay(); _overlay.HideTooltip(); });
+                if (_closeKeys.Contains(vk) && (_gridOverlay.IsShowing || _ritualOverlay.IsShowing || _expedition.IsShowing || _overlay.Anchor is not null))
+                    Dispatcher.BeginInvoke(() => { _gridOverlay.HideOverlay(); _ritualOverlay.HideOverlay(); _expedition.HideOverlay(); _overlay.HideTooltip(); });
             };
             try { _keyboardHook.Start(); }
             catch (Exception ex) { Log.Error("keyboard hook", ex); }
@@ -226,6 +234,14 @@ public partial class App : Application
         var screen = WinForms.Screen.PrimaryScreen?.Bounds ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
         var k = screen.Height / 1080.0;
         return new(screen.X + (int)(50 * k), screen.Y + (int)(145 * k), (int)(500 * k), (int)(575 * k));
+    }
+
+    /// <summary>Ritual Favours grid (12×10): from settings, or scaled from the 1080p measurement.</summary>
+    private GridSpec RitualGrid()
+    {
+        if (_settings.RitualGrid is { CellWidth: > 0, CellHeight: > 0 } g) return new(g.Left, g.Top, g.CellWidth, g.CellHeight, g.Columns, g.Rows);
+        var screen = WinForms.Screen.PrimaryScreen?.Bounds ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
+        return GridSpec.RitualFavours(screen.X, screen.Y, screen.Height);
     }
 
     private void ApplyDefaultInventoryGrid()
@@ -363,7 +379,7 @@ public partial class App : Application
         menu.Items.Add("Procurar atualização", null, async (_, _) => await CheckForUpdateAsync(manual: true));
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Sobre", null, (_, _) => MessageBox.Show(
-            $"Poe2 Overlay pt-BR {Updater.Current}\n\nUma tecla = uma leitura:\n  {_settings.KeyboardHotkey}: item sob o mouse\n  {_settings.InventoryHotkey}: inventário inteiro\n  {_settings.ExpeditionHotkey}: recompensas do Expedition\n\n" +
+            $"Poe2 Overlay pt-BR {Updater.Current}\n\nUma tecla = uma leitura:\n  {_settings.KeyboardHotkey}: item sob o mouse\n  {_settings.InventoryHotkey}: inventário inteiro\n  {_settings.ExpeditionHotkey}: recompensas do Expedition ou do Ritual\n\n" +
             "Preços: poe.ninja. Tradução pt→en: dados do Exiled Exchange 2 (MIT).\n\n" + AppSettings.Disclaimer,
             "Sobre", MessageBoxButton.OK, MessageBoxImage.Information));
         menu.Items.Add("Sair", null, (_, _) => Shutdown());

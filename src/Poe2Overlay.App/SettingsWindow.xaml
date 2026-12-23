@@ -115,8 +115,8 @@
                         <Button x:Name="InventoryKey" Grid.Row="2" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
 
                         <StackPanel Grid.Row="4">
-                            <TextBlock Style="{StaticResource Label}" Text="Expedition" />
-                            <TextBlock Style="{StaticResource Hint}" Text="com o painel Runeshape aberto" />
+                            <TextBlock Style="{StaticResource Label}" Text="Expedition / Ritual" />
+                            <TextBlock Style="{StaticResource Hint}" Text="com o Runeshape ou o Favours aberto" />
                         </StackPanel>
                         <Button x:Name="ExpeditionKey" Grid.Row="4" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
 

@@ -46,11 +46,17 @@ public sealed class AppSettings
 
     public double InventoryOverlaySeconds { get; set; } = 20;
 
-    /// <summary>Expedition mode: one press = one screenshot of the Runeshape panel = a price next to each reward.</summary>
+    /// <summary>
+    /// Rewards mode: one press = one screenshot of the open panel (Expedition Runeshape or Ritual Favours) = a price on
+    /// each reward.
+    /// </summary>
     public string ExpeditionHotkey { get; set; } = "Ctrl+Shift+E";
 
     /// <summary>Runeshape reward list on screen (physical px). Null = derived from the screen height (measured at 1080p).</summary>
     public RegionSettings? ExpeditionRegion { get; set; }
+
+    /// <summary>Ritual "Favours" grid on screen (physical px). Null = derived from the screen height (measured at 1080p).</summary>
+    public GridSettings? RitualGrid { get; set; }
 
     /// <summary>Keys that hide the inventory prices (and the item tooltip). They still reach the game.</summary>
     public List<string> OverlayCloseKeys { get; set; } = ["Escape", "I"];
