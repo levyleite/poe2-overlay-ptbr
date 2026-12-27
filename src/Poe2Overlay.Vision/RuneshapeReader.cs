@@ -13,6 +13,12 @@ public sealed record RuneshapeLine(int Top, int Bottom, string RawText, int Quan
                                    double? UnitDivine, double? TotalDivine)
 {
     public bool IsBest { get; set; }
+
+    /// <summary>A finished gem ("Skill: Rain of Blades"): not in the price book, its price comes from the trade site.</summary>
+    public bool IsGem { get; init; }
+
+    /// <summary>The panel does not say how many come ("Verisium Pile"): only the unit price is known.</summary>
+    public bool UnknownQuantity { get; init; }
 }
 
 /// <summary>
@@ -36,7 +42,14 @@ public sealed partial class RuneshapeReader
     [GeneratedRegex(@"(?<q>[0-9Il|]{1,3})\s?[xX×]\s+(?<name>[A-Za-z].*)$")]
     private static partial Regex LineRegex();
 
-    public async Task<IReadOnlyList<RuneshapeLine>> ReadAsync(PixelImage panel, PriceBook book)
+    [GeneratedRegex(@"\b(?:Skill|Support|Spirit|Meta)\s?[:;.]\s*(?<name>[A-Za-z].*)$")]
+    private static partial Regex GemRegex();
+
+    [GeneratedRegex(@"(?<name>[A-Z][a-z]+) Pile$")]
+    private static partial Regex PileRegex();
+
+    /// <param name="gemNames">English gem names, to recognize the "Skill:" and "Support:" rewards.</param>
+    public async Task<IReadOnlyList<RuneshapeLine>> ReadAsync(PixelImage panel, PriceBook book, IReadOnlyList<string>? gemNames = null)
     {
         // 2× helps the small serif font; the OCR reads the whole panel in one pass.
         var image = StackCountReader.Upscale(panel, 2);
@@ -48,6 +61,10 @@ public sealed partial class RuneshapeReader
         foreach (var line in ocr.Lines)
         {
             var text = line.Text.Trim();
+            var top = (int)Math.Floor(line.Words.Min(w => w.BoundingRect.Y) / 2);
+            var bottom = (int)Math.Ceiling(line.Words.Max(w => w.BoundingRect.Y + w.BoundingRect.Height) / 2);
+            if (Special(text, top, bottom, book, gemNames ?? []) is { } special) { lines.Add(special); continue; }
+
             var m = LineRegex().Match(text);
             var qty = 1;
             string rawName;
@@ -68,14 +85,33 @@ public sealed partial class RuneshapeReader
             double? unit = null;
             if (best is not null && sim >= MinSimilarity && book.TryGetStackable(best, out var price)) unit = price.DivineValue;
 
-            var top = (int)Math.Floor(line.Words.Min(w => w.BoundingRect.Y) / 2);
-            var bottom = (int)Math.Ceiling(line.Words.Max(w => w.BoundingRect.Y + w.BoundingRect.Height) / 2);
             lines.Add(new RuneshapeLine(top, bottom, text, qty, sim >= MinSimilarity ? best : null, sim, unit, unit * qty));
         }
 
-        var top1 = lines.Where(l => l.TotalDivine is not null).MaxBy(l => l.TotalDivine);
-        if (top1 is not null) top1.IsBest = true;
+        MarkBest(lines);
         return lines;
+    }
+
+    /// <summary>Stars the most valuable line; call again when a price arrives later.</summary>
+    public static void MarkBest(IReadOnlyList<RuneshapeLine> lines)
+    {
+        var best = lines.Where(l => l.TotalDivine is not null).MaxBy(l => l.TotalDivine);
+        foreach (var l in lines) l.IsBest = ReferenceEquals(l, best);
+    }
+
+    /// <summary>Rewards written without "1x": gems and piles. Null for any other line.</summary>
+    internal static RuneshapeLine? Special(string text, int top, int bottom, PriceBook book, IReadOnlyList<string> gemNames)
+    {
+        if (GemRegex().Match(text) is { Success: true } gem)
+        {
+            var (name, sim) = BestMatch(gem.Groups["name"].Value, gemNames);
+            if (name is null || sim < MinSimilarity) return new RuneshapeLine(top, bottom, text, 1, null, sim, null, null);
+            double? listed = book.TryGetStackable(name, out var p) ? p.DivineValue : null; // lineage supports are on poe.ninja
+            return new RuneshapeLine(top, bottom, text, 1, name, sim, listed, listed) { IsGem = listed is null };
+        }
+        if (PileRegex().Match(text) is { Success: true } pile && book.TryGetStackable(pile.Groups["name"].Value, out var unit))
+            return new RuneshapeLine(top, bottom, text, 1, unit.Name, 1, unit.DivineValue, null) { UnknownQuantity = true };
+        return null;
     }
 
     /// <summary>Closest name by normalized edit distance (1 = identical).</summary>

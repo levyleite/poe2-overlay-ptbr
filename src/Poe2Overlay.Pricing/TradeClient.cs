@@ -45,14 +45,18 @@ public sealed class TradeClient
     public TradeClient(HttpClient http) => _http = http;
 
     /// <summary>Null when the site asked us to wait; the text says how long.</summary>
-    public string? Blocked
+    public string? Blocked =>
+        BlockedFor is var left && left > TimeSpan.Zero ? $"O site de trade pediu uma pausa: tente em {Math.Ceiling(left.TotalSeconds):0} s." : null;
+
+    /// <summary>How long until the site may be asked again (zero = now).</summary>
+    public TimeSpan BlockedFor
     {
         get
         {
             lock (_gate)
             {
                 var left = _blockedUntil - DateTimeOffset.UtcNow;
-                return left > TimeSpan.Zero ? $"O site de trade pediu uma pausa: tente em {Math.Ceiling(left.TotalSeconds):0} s." : null;
+                return left > TimeSpan.Zero ? left : TimeSpan.Zero;
             }
         }
     }
@@ -66,11 +70,11 @@ public sealed class TradeClient
                              .DistinctBy(m => m.TradeId).Take(MaxFilters).ToList();
         var need = mods.Count <= 2 ? mods.Count : mods.Count - 1;
 
-        var (id, total, ids) = await SearchAsync(query.BaseTypeEnglish, mods, need, league, ct);
+        var (id, total, ids) = await SearchAsync(BuildQuery(query.BaseTypeEnglish, mods, need), league, ct);
         if (total == 0 && need >= 3 && Blocked is null)
         {
             need--; // nothing that close: allow one more mod to differ (second and last search)
-            (id, total, ids) = await SearchAsync(query.BaseTypeEnglish, mods, need, league, ct);
+            (id, total, ids) = await SearchAsync(BuildQuery(query.BaseTypeEnglish, mods, need), league, ct);
         }
 
         var url = $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}";
@@ -79,6 +83,27 @@ public sealed class TradeClient
         var prices = await FetchPricesAsync(id, ids.Take(10).ToList(), book, ct);
         return new TradeEstimate(total, prices, need, mods.Count, url);
     }
+
+    /// <summary>A gem by name, any level: what the cheapest ones that can be bought right now cost.</summary>
+    public async Task<TradeEstimate> EstimateGemAsync(string gem, string league, PriceBook book, CancellationToken ct = default)
+    {
+        if (Blocked is { } wait) throw new TradeBusyException(wait);
+        var (id, total, ids) = await SearchAsync(BuildGemQuery(gem), league, ct);
+        var url = $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}";
+        var prices = ids.Count == 0 ? [] : await FetchPricesAsync(id, ids.Take(10).ToList(), book, ct);
+        return new TradeEstimate(total, prices, 0, 0, url);
+    }
+
+    internal static JsonObject BuildGemQuery(string gem) => new()
+    {
+        ["query"] = new JsonObject
+        {
+            ["status"] = new JsonObject { ["option"] = "securable" },
+            ["type"] = gem,
+            ["stats"] = new JsonArray(),
+        },
+        ["sort"] = new JsonObject { ["price"] = "asc" },
+    };
 
     internal static JsonObject BuildQuery(string baseType, IReadOnlyList<ModStat> mods, int need)
     {
@@ -117,10 +142,9 @@ public sealed class TradeClient
         };
     }
 
-    private async Task<(string Id, int Total, List<string> Ids)> SearchAsync(string baseType, IReadOnlyList<ModStat> mods, int need,
-                                                                              string league, CancellationToken ct)
+    private async Task<(string Id, int Total, List<string> Ids)> SearchAsync(JsonObject query, string league, CancellationToken ct)
     {
-        var body = BuildQuery(baseType, mods, need).ToJsonString();
+        var body = query.ToJsonString();
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{Site}/api/trade2/search/poe2/{Uri.EscapeDataString(league)}")
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),

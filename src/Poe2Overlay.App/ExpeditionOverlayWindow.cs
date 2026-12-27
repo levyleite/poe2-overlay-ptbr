@@ -48,7 +48,8 @@ public sealed class ExpeditionOverlayWindow : Window
 
     public bool IsShowing => _showing;
 
-    internal void ShowLines(PixelRect region, IReadOnlyList<RuneshapeLine> lines, double exPerDiv, ItemIcons? icons, TimeSpan duration)
+    internal void ShowLines(PixelRect region, IReadOnlyList<RuneshapeLine> lines, double exPerDiv, ItemIcons? icons, TimeSpan duration,
+                            IReadOnlySet<string>? searching = null)
     {
         var wasVisible = IsVisible;
         if (!wasVisible) { Opacity = 0; Left = -10000; Top = -10000; Width = 10; Height = 10; Show(); }
@@ -70,14 +71,14 @@ public sealed class ExpeditionOverlayWindow : Window
         foreach (var line in lines)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            if (line.TotalDivine is { } total)
+            if ((line.UnknownQuantity ? line.UnitDivine : line.TotalDivine) is { } total)
             {
                 var (n, cur) = PriceFormatter.Split(total, exPerDiv);
                 if (line.IsBest)
                     row.Children.Add(new TextBlock { Text = "★ ", Foreground = Gold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
                 row.Children.Add(new TextBlock
                 {
-                    Text = n, FontFamily = new FontFamily("Bahnschrift, Segoe UI"), FontSize = 15, FontWeight = FontWeights.SemiBold,
+                    Text = (line.IsGem ? "~" : "") + n, FontFamily = new FontFamily("Bahnschrift, Segoe UI"), FontSize = 15, FontWeight = FontWeights.SemiBold,
                     Foreground = line.IsBest ? Gold : Text, VerticalAlignment = VerticalAlignment.Center,
                 });
                 var icon = icons?.Currency(cur);
@@ -85,6 +86,8 @@ public sealed class ExpeditionOverlayWindow : Window
                     row.Children.Add(new Image { Source = icon, Width = 18, Height = 18, Margin = new Thickness(3, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
                 else
                     row.Children.Add(new TextBlock { Text = " " + cur, Foreground = Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+                if (line.UnknownQuantity)
+                    row.Children.Add(new TextBlock { Text = "  cada", Foreground = Muted, FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center });
                 if (line.Quantity > 1 && line.UnitDivine is { } unit)
                     row.Children.Add(new TextBlock
                     {
@@ -94,7 +97,7 @@ public sealed class ExpeditionOverlayWindow : Window
             }
             else
             {
-                row.Children.Add(new TextBlock { Text = line.Name is null ? "não reconhecido" : "sem preço", Foreground = Muted, FontSize = 11.5, FontStyle = FontStyles.Italic });
+                row.Children.Add(new TextBlock { Text = line.Name is null ? "não reconhecido" : searching?.Contains(line.Name) == true ? "buscando…" : "sem preço", Foreground = Muted, FontSize = 11.5, FontStyle = FontStyles.Italic });
             }
 
             var pill = Pill(row, line.IsBest);

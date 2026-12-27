@@ -91,7 +91,7 @@ public partial class App : Application
             _cdnHttp = PoeNinjaClient.CreateHttpClient(_settings.UserAgent);
             _itemIcons = new ItemIcons(_data.Indexes.First(i => i.Language == "en"), Path.Combine(AppSettings.AppDataDirectory, "icons"));
             _router = new HotkeyRouter(_settings, priceCheck, _prices, _overlay, _gridOverlay, _expedition, ExpeditionRegion,
-                _ritualOverlay, RitualGrid, WarSpoilsGrid, _stashOverlay, StashArea, () => _icons, () => _itemIcons, _cdnHttp,
+                _ritualOverlay, RitualGrid, WarSpoilsGrid, _stashOverlay, StashArea, () => _icons, () => _itemIcons, _data.GemNames, _cdnHttp,
                 text => Notify(text, WinForms.ToolTipIcon.Info), Dispatcher);
         }
         catch (Exception ex)

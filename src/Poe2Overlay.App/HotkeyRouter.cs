@@ -33,6 +33,9 @@ internal sealed class HotkeyRouter
     private readonly Func<ItemIcons?> _itemIcons;
     private readonly HttpClient _http;
     private readonly TradeClient _trade;
+    private readonly GemPricer _gems;
+    private readonly IReadOnlyList<string> _gemNames;
+    private CancellationTokenSource? _gemSearch;
     private readonly Action<string> _notify;
     private readonly InventoryScanner _scanner = new();
     private StackCountReader? _stackReader;
@@ -43,7 +46,7 @@ internal sealed class HotkeyRouter
                         GridOverlayWindow gridOverlay, ExpeditionOverlayWindow expedition, Func<PixelRect> expeditionRegion,
                         GridOverlayWindow ritualOverlay, Func<GridSpec> ritualGrid, Func<GridSpec> warSpoilsGrid,
                         GridOverlayWindow stashOverlay, Func<PixelRect> stashArea,
-                        Func<IconLibrary?> icons, Func<ItemIcons?> itemIcons, HttpClient http,
+                        Func<IconLibrary?> icons, Func<ItemIcons?> itemIcons, IReadOnlyList<string> gemNames, HttpClient http,
                         Action<string> notify, Dispatcher ui)
     {
         _settings = settings;
@@ -62,6 +65,8 @@ internal sealed class HotkeyRouter
         _itemIcons = itemIcons;
         _http = http;
         _trade = new TradeClient(http);
+        _gems = new GemPricer(_trade, Path.Combine(AppSettings.AppDataDirectory, "cache", "gems.json"));
+        _gemNames = gemNames;
         _notify = notify;
         _ui = ui;
     }
@@ -197,9 +202,14 @@ internal sealed class HotkeyRouter
             }
             var image = shot.Crop(region.RelativeTo(area));
             _runeshape ??= new RuneshapeReader();
-            var lines = await _runeshape.ReadAsync(image, book);
+            var lines = (await _runeshape.ReadAsync(image, book, _gemNames)).ToList();
+            FillKnownGems(lines, book.League);
             Log.Info($"expedition: {lines.Count} linhas, melhor {lines.FirstOrDefault(l => l.IsBest)?.Name ?? "-"} ({sw.ElapsedMilliseconds} ms)");
-            _expedition.ShowLines(region, lines, book.ExaltedPerDivine, _itemIcons(), TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)));
+            _gemSearch?.Cancel();
+            _gemSearch = new CancellationTokenSource();
+            var searching = lines.Where(l => l.IsGem && !_gems.TryGetKnown(l.Name!, book.League, out _)).Select(l => l.Name!).ToHashSet();
+            _expedition.ShowLines(region, lines, book.ExaltedPerDivine, _itemIcons(), RewardsDuration, searching);
+            if (searching.Count > 0) _ = PriceGemsAsync(region, lines, searching, book, _gemSearch.Token);
             if (_settings.SaveScans) _ = SaveExpeditionAsync(image, lines);
         }
         catch (Exception ex)
@@ -208,6 +218,43 @@ internal sealed class HotkeyRouter
             _notify("Erro ao ler o painel de recompensas: " + ex.Message);
         }
         finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    private TimeSpan RewardsDuration => TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds));
+
+    private void FillKnownGems(List<RuneshapeLine> lines, string league)
+    {
+        for (var i = 0; i < lines.Count; i++)
+            if (lines[i].IsGem && _gems.TryGetKnown(lines[i].Name!, league, out var p))
+                lines[i] = lines[i] with { UnitDivine = p, TotalDivine = p };
+        RuneshapeReader.MarkBest(lines);
+    }
+
+    /// <summary>
+    /// Gems poe.ninja does not list: asked on the official trade site (web only, never the game), filling the prices
+    /// already on screen as they arrive. Goes on if the overlay is closed, so the next press has them; a new press replaces it.
+    /// </summary>
+    private async Task PriceGemsAsync(PixelRect region, List<RuneshapeLine> lines, HashSet<string> searching, PriceBook book, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var gem in searching.ToList())
+            {
+                double? price = null;
+                try { price = await _gems.GetAsync(gem, book, ct); }
+                catch (TradeBusyException ex) { Log.Info("gemas: " + ex.Message); searching.Clear(); }
+                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                              || ex is TaskCanceledException && !ct.IsCancellationRequested) { Log.Error("gema " + gem, ex); }
+                Log.Info($"gema: {gem} = {(price is { } p ? PriceFormatter.Format(p, book.ExaltedPerDivine) : "sem preço")}");
+                ct.ThrowIfCancellationRequested();
+                searching.Remove(gem);
+                FillKnownGems(lines, book.League);
+                if (_expedition.IsShowing) _expedition.ShowLines(region, lines, book.ExaltedPerDivine, _itemIcons(), RewardsDuration, searching);
+                if (searching.Count == 0) return;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Error("gemas", ex); }
     }
 
     /// <summary>Ritual Favours or War Spoils, from the image already captured by <see cref="OnExpeditionPressed"/>.</summary>

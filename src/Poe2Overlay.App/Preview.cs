@@ -97,6 +97,24 @@ internal static class Preview
                 layer.HideOverlay();
             }
 
+            // Expedition panel: half of the gems already priced, the others still being searched
+            var region = new Core.Capture.PixelRect(50, 145, 500, 575);
+            var lines = (await new RuneshapeReader().ReadAsync(shot.Crop(region), book, data.GemNames)).ToList();
+            if (lines.Count > 0)
+            {
+                var gems = new GemPricer(new TradeClient(http), Path.Combine(AppSettings.AppDataDirectory, "cache", "gems.json"));
+                for (var i = 0; i < lines.Count - 2; i++)
+                    if (lines[i].IsGem && gems.TryGetKnown(lines[i].Name!, book.League, out var p)) lines[i] = lines[i] with { UnitDivine = p, TotalDivine = p };
+                RuneshapeReader.MarkBest(lines);
+                var column = new ExpeditionOverlayWindow();
+                column.ShowLines(region, lines, book.ExaltedPerDivine, icons, TimeSpan.FromSeconds(30),
+                    lines.Where(l => l.IsGem && l.TotalDivine is null).Select(l => l.Name!).ToHashSet());
+                column.BeginAnimation(UIElement.OpacityProperty, null);
+                column.Opacity = 1;
+                Save((FrameworkElement)column.Content, Path.Combine(outDir, "expedition-layer.png"), column.Width, column.Height);
+                column.HideOverlay();
+            }
+
             var stashArea = StashLocator.TabArea(0, 0, 1080);
             if (StashLocator.Locate(shot.Crop(stashArea), stashArea) is { } stash)
             {

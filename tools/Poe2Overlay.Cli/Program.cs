@@ -132,11 +132,17 @@ static async Task<int> Runeshape(string[] a)
     var shot = await ImageCodec.LoadAsync(a[1]);
     var panel = shot.Crop(new Poe2Overlay.Core.Capture.PixelRect(I(2), I(3), I(4), I(5)));
     var sw = Stopwatch.StartNew();
-    var lines = await new RuneshapeReader().ReadAsync(panel, book);
+    var lines = (await new RuneshapeReader().ReadAsync(panel, book, OverlayData.Load().GemNames)).ToList();
     Console.WriteLine($"{lines.Count} linhas ({sw.ElapsedMilliseconds} ms)");
+    using var http = PoeNinjaClient.CreateHttpClient(AppSettings.LoadOrCreate().UserAgent);
+    var gems = new GemPricer(new TradeClient(http), Path.Combine(AppSettings.AppDataDirectory, "cache", "gems.json"));
+    for (var i = 0; i < lines.Count; i++)
+        if (lines[i].IsGem) { var p = await gems.GetAsync(lines[i].Name!, book); lines[i] = lines[i] with { UnitDivine = p, TotalDivine = p }; }
+    RuneshapeReader.MarkBest(lines);
+    Console.WriteLine($"gemas: {sw.ElapsedMilliseconds} ms");
     foreach (var l in lines)
     {
-        var total = l.TotalDivine is { } t ? Poe2Overlay.Pricing.PriceFormatter.Format(t, book.ExaltedPerDivine) : "sem preço";
+        var total = (l.UnknownQuantity ? l.UnitDivine : l.TotalDivine) is { } t ? Poe2Overlay.Pricing.PriceFormatter.Format(t, book.ExaltedPerDivine) : "sem preço";
         Console.WriteLine($"  {(l.IsBest ? "★" : " ")} y={l.Top,3}-{l.Bottom,-3} {l.Quantity}x {l.Name ?? "?"} ({l.Similarity:0.00}) = {total}   [ocr: {l.RawText}]");
     }
     return 0;

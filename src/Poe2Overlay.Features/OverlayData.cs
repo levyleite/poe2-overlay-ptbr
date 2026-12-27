@@ -15,6 +15,10 @@ public sealed class OverlayData
     /// <summary>Modifier text → trade stat id, per client language (for rare items).</summary>
     public IReadOnlyList<Domain.Trade.StatIndex> Stats { get; init; } = [];
 
+    /// <summary>English names of every gem.</summary>
+    public IReadOnlyList<string> GemNames => Indexes.First(i => i.Language == "en").Entries
+        .Where(e => e.Namespace == ItemNameIndex.NsGem).Select(e => e.RefName).Distinct().ToList();
+
     public static string DefaultDirectory => Path.Combine(AppContext.BaseDirectory, "data", "ee2");
 
     public static OverlayData Load(string? directory = null)

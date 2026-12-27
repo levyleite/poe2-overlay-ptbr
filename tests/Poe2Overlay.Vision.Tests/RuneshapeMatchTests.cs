@@ -22,6 +22,27 @@ public class RuneshapeMatchTests
         Assert.True(sim >= RuneshapeReader.MinSimilarity, $"similaridade {sim}");
     }
 
+    [Theory]
+    [InlineData("Support: Runic Extraction", "Runic Extraction")]
+    [InlineData("Skill; Rain of B1ades", "Rain of Blades")] // OCR noise
+    [InlineData("gou Support: Fist of Kalguur", "Fist Of Kalguur")]
+    public void Reads_gem_rewards_without_a_quantity(string ocr, string expected)
+    {
+        var line = RuneshapeReader.Special(ocr, 0, 10, new Poe2Overlay.Pricing.PriceBook("x"), ["Rain of Blades", "Runic Extraction", "Runic Infusion", "Fist Of Kalguur"]);
+        Assert.True(line is { IsGem: true, TotalDivine: null });
+        Assert.Equal(expected, line!.Name);
+    }
+
+    [Fact]
+    public void Verisium_pile_has_a_unit_price_but_no_total()
+    {
+        var book = new Poe2Overlay.Pricing.PriceBook("x");
+        book.AddExchangeOverview("Verisium", "{\"core\":{\"primary\":\"divine\",\"rates\":{\"exalted\":300}},\"items\":[{\"id\":\"verisium\",\"name\":\"Verisium\"}],\"lines\":[{\"id\":\"verisium\",\"primaryValue\":0.01}]}");
+        var line = RuneshapeReader.Special("Verisium Pile", 0, 10, book, []);
+        Assert.True(line is { UnknownQuantity: true, UnitDivine: 0.01, TotalDivine: null });
+        Assert.Null(RuneshapeReader.Special("1x Saqawal's Rune of the Sky", 0, 10, book, []));
+    }
+
     [Fact]
     public void Truncated_name_is_not_trusted_as_a_full_match()
     {

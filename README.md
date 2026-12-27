@@ -37,6 +37,8 @@ lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o tot
 ## Recompensas do Expedition, do Ritual e do War Spoils (Ctrl+Shift+E)
 Com o painel "Runeshape Combinations" (Expedition) ou a janela "Favours" (Ritual) ou "War Spoils" aberta, a mesma tecla tira **um** print,
 descobre qual delas está aberta e escreve o preço nas recompensas, destacando a melhor. Um clique, Esc ou a tecla de novo fecha.
+- Gemas prontas ("Skill: ...", "Support: ...") não estão no poe.ninja: o preço vem do site oficial de trade, uma busca por gema,
+  e aparece aos poucos com "~". Fica guardado por 6 horas. "Verisium Pile" mostra o preço de cada unidade.
 - No Ritual e no War Spoils entram os itens 1×1 (omens, moedas etc.). Equipamentos: use Ctrl+D no item.
 - Se a grade do Ritual não for encontrada na sua resolução, ajuste `RitualGrid` no `settings.json` (`Left`, `Top`, `CellWidth`, `CellHeight`, `Columns` 12, `Rows` 10).
 
