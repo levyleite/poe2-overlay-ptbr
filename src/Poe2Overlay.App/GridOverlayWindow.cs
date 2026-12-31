@@ -83,7 +83,7 @@ public sealed class GridOverlayWindow : Window
                           .Select(l => (l.Column, l.Row)).ToHashSet();
         foreach (var label in valuation.Labels)
         {
-            var cell = grid.CellOnScreen(label.Column, label.Row);
+            var cell = grid.CellOnScreen(label.Column, label.Row, label.Width, label.Height);
             var great = highlighted.Contains((label.Column, label.Row));
             var good = label.TotalDivine * exaltedPerDivine >= 1; // worth at least ~1 Exalted
 
@@ -98,7 +98,7 @@ public sealed class GridOverlayWindow : Window
             Canvas.SetTop(outline, gridTop + Dy(cell.Y - bounds.Y) + 1);
             _canvas.Children.Add(outline);
 
-            var pill = Pill(label, exaltedPerDivine, icons, Dy(cell.Height), great, good);
+            var pill = Pill(label, exaltedPerDivine, icons, Dy(cell.Height / (double)label.Height), great, good);
             pill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var w = pill.DesiredSize.Width;
             Canvas.SetLeft(pill, pad + Dx(cell.X - bounds.X) + (Dx(cell.Width) - w) / 2);
@@ -173,7 +173,8 @@ public sealed class GridOverlayWindow : Window
             Inlines =
             {
                 new Run($"{v.Labels.Count} {(pickBest ? "com preço" : "itens")}"),
-                new Run(!pickBest && v.Unrecognized > 0 ? $"  ·  {v.Unrecognized} sem preço" : ""),
+                new Run(pickBest ? v.UniquesWithoutPrice > 0 ? $"  ·  {v.UniquesWithoutPrice} {(v.UniquesWithoutPrice == 1 ? "único" : "únicos")} sem preço" : ""
+                        : v.Unrecognized > 0 ? $"  ·  {v.Unrecognized} sem preço" : ""),
                 new Run($"  ·  {closeHint} fecha") { Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x67, 0x5E)) },
             },
         });

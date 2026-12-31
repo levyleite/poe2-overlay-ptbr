@@ -34,7 +34,11 @@ public sealed record GridSpec(double Left, double Top, double CellWidth, double 
             (int)Math.Round(CellWidth - 2 * inset), (int)Math.Round(CellHeight - 2 * inset));
     }
 
-    /// <summary>Screen rectangle of a cell (for drawing the label on top of it).</summary>
+    /// <summary>Screen rectangle of an item that covers several cells (for drawing the label on top of it).</summary>
+    public PixelRect CellOnScreen(int col, int row, int width, int height) =>
+        CellOnScreen(col, row).Union(CellOnScreen(col + width - 1, row + height - 1));
+
+    /// <summary>Screen rectangle of one cell.</summary>
     public PixelRect CellOnScreen(int col, int row) => Slots is not null ? Slots[col] :
         new((int)Math.Round(Left + col * CellWidth), (int)Math.Round(Top + row * CellHeight), (int)Math.Round(CellWidth), (int)Math.Round(CellHeight));
 
@@ -149,6 +153,17 @@ public sealed class InventoryScanner
             result[i] = match;
         });
         return result;
+    }
+
+    /// <summary>
+    /// Uniques of any size, and the 1×1 items in the cells they leave free. For windows where the game offers items to pick.
+    /// </summary>
+    public (IReadOnlyList<CellMatch> Cells, IReadOnlyList<UniqueMatch> Uniques) ScanWithUniques(
+        PixelImage gridImage, GridSpec grid, IconLibrary library, UniqueLibrary? uniqueLibrary)
+    {
+        var uniques = UniqueFinder.Find(gridImage, grid, uniqueLibrary);
+        var cells = Scan(gridImage, grid, library).Where(c => !uniques.Any(u => u.Covers(c.Column, c.Row))).ToList();
+        return (cells, uniques);
     }
 
     private const int Finalists = 12;

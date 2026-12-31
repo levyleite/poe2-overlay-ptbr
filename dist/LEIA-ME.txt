@@ -12,7 +12,7 @@ USAR (o jogo em Janela ou Tela cheia em janela)
   Ctrl+Shift+D    com o inventário aberto: preço em cima de cada item (de novo, Esc ou I fecha)
                   com o baú aberto também: mostra os preços da aba do baú
   Ctrl+Shift+E    com o painel "Runeshape Combinations" do Expedition, a janela "Favours" do
-                  Ritual ou a "War Spoils" aberta: preço de cada recompensa
+                  Ritual ou a "War Spoils" aberta: preço de cada recompensa, únicos também
 
 Cada tecla = uma leitura. Nada é feito sozinho: o programa só lê quando você aperta.
 Para trocar as teclas: dois cliques no ícone dourado (ou botão direito > "Teclas de atalho…").

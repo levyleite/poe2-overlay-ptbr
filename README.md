@@ -39,7 +39,8 @@ Com o painel "Runeshape Combinations" (Expedition) ou a janela "Favours" (Ritual
 descobre qual delas está aberta e escreve o preço nas recompensas, destacando a melhor. Um clique, Esc ou a tecla de novo fecha.
 - Gemas prontas ("Skill: ...", "Support: ...") não estão no poe.ninja: o preço vem do site oficial de trade, uma busca por gema,
   e aparece aos poucos com "~". Fica guardado por 6 horas. "Verisium Pile" mostra o preço de cada unidade.
-- No Ritual e no War Spoils entram os itens 1×1 (omens, moedas etc.). Equipamentos: use Ctrl+D no item.
+- No Ritual e no War Spoils entram os itens 1×1 (omens, moedas etc.) e os **únicos** de qualquer tamanho, reconhecidos pela imagem.
+  O preço do único é o da base normal, não corrompida; os valores dos mods não entram na conta (use Ctrl+D no item). Raros e mágicos: Ctrl+D.
 - Se a grade do Ritual não for encontrada na sua resolução, ajuste `RitualGrid` no `settings.json` (`Left`, `Top`, `CellWidth`, `CellHeight`, `Columns` 12, `Rows` 10).
 
 ## Ferramenta de linha de comando (sem o jogo)
@@ -58,5 +59,6 @@ poe2ov scan print.png 1269.75 590 52.75 52.6   # modo inventário num print salv
 
 ## Dados
 `src/Poe2Overlay.Data/ee2` vem do [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, ver `LICENSE-EE2.txt`). Atualize com `tools\sync-ee2-data.ps1`.
+`src/Poe2Overlay.Data/unique-icons.tsv` (imagem e tamanho de cada único) vem do poe.ninja e do Exiled Exchange 2. Atualize com `tools\sync-unique-icons.ps1` quando o jogo ganhar únicos novos.
 
 Veja `docs/ADR-001-stack.md` e `docs/ADR-002-modo-conforme.md`.

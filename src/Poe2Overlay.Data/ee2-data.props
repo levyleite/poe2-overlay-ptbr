@@ -2,6 +2,7 @@
   <!-- Copies the bundled Exiled Exchange 2 data (MIT) next to the executable as data/ee2/... -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)ee2\**\*" LinkBase="data\ee2" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)unique-icons.tsv" Link="data\unique-icons.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(MSBuildThisFileDirectory)LICENSE-EE2.txt" Link="data\LICENSE-EE2.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -27,6 +27,7 @@ public partial class App : Application
     private ExpeditionOverlayWindow _expedition = null!;
     private OverlayData _data = null!;
     private volatile IconLibrary? _icons;
+    private volatile UniqueLibrary? _uniques;
     private ItemIcons? _itemIcons;
     private HttpClient? _cdnHttp;
     private HotkeyRouter _router = null!;
@@ -91,7 +92,7 @@ public partial class App : Application
             _cdnHttp = PoeNinjaClient.CreateHttpClient(_settings.UserAgent);
             _itemIcons = new ItemIcons(_data.Indexes.First(i => i.Language == "en"), Path.Combine(AppSettings.AppDataDirectory, "icons"));
             _router = new HotkeyRouter(_settings, priceCheck, _prices, _overlay, _gridOverlay, _expedition, ExpeditionRegion,
-                _ritualOverlay, RitualGrid, WarSpoilsGrid, _stashOverlay, StashArea, () => _icons, () => _itemIcons, _data.GemNames, _cdnHttp,
+                _ritualOverlay, RitualGrid, WarSpoilsGrid, _stashOverlay, StashArea, () => _icons, () => _uniques, () => _itemIcons, _data.GemNames, _cdnHttp,
                 text => Notify(text, WinForms.ToolTipIcon.Info), Dispatcher);
         }
         catch (Exception ex)
@@ -280,6 +281,7 @@ public partial class App : Application
             var index = _data.Indexes.First(i => i.Language == "en");
             var progress = new Progress<string>(m => Log.Info(m));
             _icons = await IconLibrary.LoadAsync(index, book, _cdnHttp!, Path.Combine(AppSettings.AppDataDirectory, "icons"), progress);
+            _uniques = await UniqueLibrary.LoadAsync(_cdnHttp!, Path.Combine(AppSettings.AppDataDirectory, "icons"), progress);
         }
         catch (Exception ex) { Log.Error("ícones", ex); }
     }
@@ -319,7 +321,7 @@ public partial class App : Application
             SetTrayText($"{book.League}: {book.StackableCount + book.UniqueCount} preços · 1 Div = {book.ExaltedPerDivine:0} Ex");
             Log.Info($"preços carregados ({_prices.Source}): {book.League}, {book.StackableCount} empilháveis, {book.UniqueCount} únicos, 1 div = {book.ExaltedPerDivine} ex");
             if (!quiet) Notify($"Pronto. Liga {book.League}.\nItem: {_settings.KeyboardHotkey} · Inventário: {_settings.InventoryHotkey} · Expedition: {_settings.ExpeditionHotkey}", WinForms.ToolTipIcon.Info);
-            if (_icons is null) await LoadIconsAsync();
+            if (_icons is null || _uniques is null) await LoadIconsAsync();
             if (DateTime.UtcNow - _lastUpdateCheck > TimeSpan.FromHours(6)) _ = CheckForUpdateAsync(manual: false);
         }
         catch (Exception ex)

@@ -30,6 +30,7 @@ internal sealed class HotkeyRouter
     private readonly Func<PixelRect> _stashArea;
     private RuneshapeReader? _runeshape;
     private readonly Func<IconLibrary?> _icons;
+    private readonly Func<UniqueLibrary?> _uniques;
     private readonly Func<ItemIcons?> _itemIcons;
     private readonly HttpClient _http;
     private readonly TradeClient _trade;
@@ -46,7 +47,7 @@ internal sealed class HotkeyRouter
                         GridOverlayWindow gridOverlay, ExpeditionOverlayWindow expedition, Func<PixelRect> expeditionRegion,
                         GridOverlayWindow ritualOverlay, Func<GridSpec> ritualGrid, Func<GridSpec> warSpoilsGrid,
                         GridOverlayWindow stashOverlay, Func<PixelRect> stashArea,
-                        Func<IconLibrary?> icons, Func<ItemIcons?> itemIcons, IReadOnlyList<string> gemNames, HttpClient http,
+                        Func<IconLibrary?> icons, Func<UniqueLibrary?> uniques, Func<ItemIcons?> itemIcons, IReadOnlyList<string> gemNames, HttpClient http,
                         Action<string> notify, Dispatcher ui)
     {
         _settings = settings;
@@ -62,6 +63,7 @@ internal sealed class HotkeyRouter
         _stashOverlay = stashOverlay;
         _stashArea = stashArea;
         _icons = icons;
+        _uniques = uniques;
         _itemIcons = itemIcons;
         _http = http;
         _trade = new TradeClient(http);
@@ -262,11 +264,14 @@ internal sealed class HotkeyRouter
     {
         var icons = _icons();
         if (icons is null) { _notify("Ainda carregando os ícones, tente em alguns segundos."); return; }
-        var cells = await Task.Run(() => _scanner.Scan(image, grid, icons));
+        var library = _uniques();
+        var (cells, uniques) = await Task.Run(() => _scanner.ScanWithUniques(image, grid, icons, library));
         _stackReader ??= new StackCountReader();
         await _stackReader.ReadAsync(image, grid, cells);
-        var valuation = InventoryPricer.Price(cells, book);
-        Log.Info($"{title}: {valuation.Labels.Count} itens com preço, melhor {valuation.Labels.MaxBy(l => l.TotalDivine)?.RefName ?? "-"} ({sw.ElapsedMilliseconds} ms)");
+        var valuation = InventoryPricer.Price(cells, book, uniques);
+        foreach (var u in uniques.Where(u => u.Icon is null))
+            Log.Info($"{title}: único não reconhecido em {u.Column},{u.Row} ({u.Width}×{u.Height}, {u.Score:0.00}/{u.SecondScore:0.00}{(library is null ? ", imagens ainda carregando" : "")})");
+        Log.Info($"{title}: {valuation.Labels.Count} itens com preço, {valuation.UniquesWithoutPrice} únicos sem, melhor {valuation.Labels.MaxBy(l => l.TotalDivine)?.RefName ?? "-"} ({sw.ElapsedMilliseconds} ms)");
         _ritualOverlay.ShowValuation(grid, valuation, TimeSpan.FromSeconds(Math.Max(3, _settings.InventoryOverlaySeconds)),
             book.ExaltedPerDivine, _itemIcons(), CloseHint(_settings.ExpeditionHotkey), title, headerBelow: true, pickBest: true);
         if (_settings.SaveScans) _ = SaveScanAsync(image, cells, valuation, title.ToLowerInvariant().Replace(' ', '-') + "-");
