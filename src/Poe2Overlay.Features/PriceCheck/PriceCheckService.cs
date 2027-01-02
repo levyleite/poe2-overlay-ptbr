@@ -18,7 +18,8 @@ public sealed record PriceCheckResult(
     double? UnitDivine = null,
     ItemRarity Rarity = ItemRarity.Unknown,
     string? PriceLabel = null,
-    RareQuery? Trade = null);
+    RareQuery? Trade = null,
+    TabletRating? Tablet = null);
 
 /// <summary>Clipboard text → parsed item → English name → poe.ninja price.</summary>
 public sealed class PriceCheckService
@@ -51,10 +52,26 @@ public sealed class PriceCheckService
         {
             ItemRarity.Unique => CheckUnique(item, index, book),
             ItemRarity.Rare => CheckRare(item, index),
-            ItemRarity.Magic => CheckMagic(item, index),
+            ItemRarity.Magic => TabletBase(item, index) is null ? CheckMagic(item, index) : CheckRare(item, index),
+            ItemRarity.Normal when TabletBase(item, index) is { } tablet => CheckPlainTablet(item, tablet, book),
             _ => CheckStackable(item, index, book),
         };
-        return result with { Rarity = item.Rarity };
+        // unique tablets have one-off effects, outside the rated pool
+        var rating = item.Rarity is ItemRarity.Magic or ItemRarity.Rare && TabletRater.IsTablet(result.EnglishName)
+                     && _stats.TryGetValue(item.Language, out var stats) ? TabletRater.Rate(item, stats, result.EnglishName!) : null;
+        return result with { Rarity = item.Rarity, Tablet = rating };
+    }
+
+    private static string? TabletBase(ItemModel item, ItemNameIndex index) =>
+        index.FindContainedBase(item.BaseType ?? item.Name)?.RefName is { } name && TabletRater.IsTablet(name) ? name : null;
+
+    /// <summary>A tablet without mods: poe.ninja lists these by base.</summary>
+    private static PriceCheckResult CheckPlainTablet(ItemModel item, string enBase, PriceBook book)
+    {
+        if (!book.TryGetTablet(enBase, "Normal", out var price))
+            return new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, enBase, Detail: "Tablet sem mods: sem preço no poe.ninja.");
+        var few = price.ListingCount < 50 ? ", poucos: preço pouco confiável" : "";
+        return Priced(item, enBase, price.DivineValue, book, $"Tablet sem mods · {price.ListingCount} anúncios{few}");
     }
 
     private static PriceCheckResult CheckUnique(ItemModel item, ItemNameIndex index, PriceBook book)
@@ -84,7 +101,7 @@ public sealed class PriceCheckService
         if (!_stats.TryGetValue(item.Language, out var stats))
             return new PriceCheckResult(PriceCheckStatus.NotPriced, item.Name, enBase, Detail: "Item raro: tabela de modificadores ausente.");
 
-        var context = ContextOf(item);
+        var context = TabletRater.IsTablet(enBase) ? TabletRater.ContextOf(enBase) : ContextOf(item);
         var mods = new List<ModStat>();
         var unknown = 0;
         foreach (var line in item.ModLines)

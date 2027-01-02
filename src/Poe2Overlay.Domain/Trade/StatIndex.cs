@@ -130,9 +130,7 @@ public sealed partial class StatIndex
         }
         line = Range().Replace(line, "");
 
-        var numbers = Number().Matches(line).Select(m => ParseNumber(m.Value)).ToList();
-        var template = Number().Replace(line, "#");
-        if (!_byTemplate.TryGetValue(Key(template), out var entries)) return null;
+        if (Find(line) is not var (entries, numbers)) return null;
         var e = entries.FirstOrDefault(x => x.Test is not null && item.Is(x.Test))
                 ?? entries.FirstOrDefault(x => x.Test is null) ?? entries[^1];
 
@@ -141,6 +139,27 @@ public sealed partial class StatIndex
         double? value = e.FixedValue ?? (numbers.Count > 0 ? numbers.Average() : null);
         if (value is not null && e.Negate) value = -value;
         return new ModStat(rawLine.Trim(), e.Ref, id, kind, value, e.Better);
+    }
+
+    /// <summary>
+    /// Some templates have a fixed number in the text ("up to 100%", "4 Abismos adicionais"), so each number of the
+    /// line is tried both as written and as "#"; the template with the most fixed numbers is the most specific.
+    /// </summary>
+    private (List<Entry> Entries, List<double> Numbers)? Find(string line)
+    {
+        var found = Number().Matches(line);
+        var count = found.Count;
+        IEnumerable<int> masks = count <= 4
+            ? Enumerable.Range(0, 1 << count).OrderByDescending(m => System.Numerics.BitOperations.PopCount((uint)m))
+            : [0];
+        foreach (var literal in masks)
+        {
+            var i = 0;
+            var template = Number().Replace(line, m => (literal >> i++ & 1) == 1 ? m.Value : "#");
+            if (_byTemplate.TryGetValue(Key(template), out var entries))
+                return (entries, found.Where((_, n) => (literal >> n & 1) == 0).Select(m => ParseNumber(m.Value)).ToList());
+        }
+        return null;
     }
 
     private static double ParseNumber(string s) =>

@@ -1,0 +1,21 @@
+Item Class: Tablet
+Rarity: Rare
+Transcendental Project
+Irradiated Tablet
+--------
+Item Level: 79
+--------
+{ Implicit Modifier }
+Adds Irradiated to a Map
+7 uses remaining
+--------
+{ Prefix Modifier "Bountiful" (Tier: 1) }
+34(25-35)% increased Gold found in Map
+{ Prefix Modifier "Collector's" (Tier: 1) }
+9(8-12)% increased Rarity of Items found in Map
+{ Suffix Modifier "of Shrines" (Tier: 1) }
+Map has 93(70-100)% increased chance to contain Shrines
+{ Suffix Modifier "of Contest" (Tier: 1) }
+Unique Monsters have 1 additional Rare Modifier
+--------
+Can be used in a personal Map Device to add modifiers to a Map.

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -65,6 +66,7 @@ public partial class OverlayWindow : Window
             }
         }
 
+        ShowTablet(r.Tablet);
         DetailText.Text = r.Detail ?? "";
         DetailText.Visibility = string.IsNullOrEmpty(r.Detail) ? Visibility.Collapsed : Visibility.Visible;
         DetailText.Foreground = (Brush)FindResource(r.Status == PriceCheckStatus.Error ? "ErrorText" : "Muted");
@@ -80,6 +82,61 @@ public partial class OverlayWindow : Window
         _hideTimer.Stop();
         _hideTimer.Interval = duration;
         _hideTimer.Start();
+    }
+
+    private void ShowTablet(TabletRating? t)
+    {
+        TabletGrid.Children.Clear();
+        TabletGrid.RowDefinitions.Clear();
+        TabletGrid.Visibility = t is null ? Visibility.Collapsed : Visibility.Visible;
+        if (t is null) return;
+
+        Brush good = Frozen(0x8F, 0xD0, 0x7A), medium = Frozen(0xE8, 0xC1, 0x70), bad = Frozen(0xE5, 0x6F, 0x5C), faint = (Brush)FindResource("Muted");
+        AddTabletRow("PERIGO", t.Danger switch { TabletLevel.High => "ALTO", TabletLevel.Medium => "MÉDIO", _ => "BAIXO" },
+            t.Danger switch { TabletLevel.High => bad, TabletLevel.Medium => medium, _ => good }, t.DangerReasons);
+        AddTabletRow("MOEDAS", t.Loot switch { TabletLevel.High => "DROP ALTO", TabletLevel.Medium => "DROP MÉDIO", _ => "DROP BAIXO" },
+            t.Loot switch { TabletLevel.High => good, TabletLevel.Medium => medium, _ => faint }, t.LootReasons);
+        AddTabletRow("DROP BOM", t.Special switch { TabletLevel.High => "ÓTIMO", TabletLevel.Medium => "TEM", _ => "NADA ESPECIAL" },
+            t.Special switch { TabletLevel.High => good, TabletLevel.Medium => medium, _ => faint }, t.SpecialReasons);
+        if (t.Gold is not null) AddTabletRow("OURO", t.Gold, medium, []);
+
+        var notes = new List<string>();
+        if (t.Others.Count > 0) notes.Add("Também: " + string.Join(" · ", t.Others));
+        if (t.UsesLeft is { } uses and < TabletRater.FullUses) notes.Add($"Restam {uses} de {TabletRater.FullUses} usos: pode valer menos");
+        if (t.Unknown > 0) notes.Add(t.Unknown == 1 ? "1 mod que não conheço ficou de fora" : $"{t.Unknown} mods que não conheço ficaram de fora");
+        foreach (var note in notes) AddTabletText(note, 0, 2, new Thickness(0, 4, 0, 0));
+    }
+
+    private void AddTabletRow(string label, string level, Brush colour, IReadOnlyList<string> reasons)
+    {
+        var row = TabletGrid.RowDefinitions.Count;
+        TabletGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var name = new TextBlock
+        {
+            Text = label, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Faint"),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 3, 18, 0),
+        };
+        var value = new TextBlock
+        {
+            Text = level, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = colour, Margin = new Thickness(0, 3, 0, 0),
+        };
+        Grid.SetRow(name, row);
+        Grid.SetRow(value, row);
+        Grid.SetColumn(value, 1);
+        TabletGrid.Children.Add(name);
+        TabletGrid.Children.Add(value);
+        if (reasons.Count > 0) AddTabletText(string.Join(" · ", reasons), 1, 1, new Thickness(0, 0, 0, 2));
+    }
+
+    private void AddTabletText(string text, int column, int span, Thickness margin)
+    {
+        var row = TabletGrid.RowDefinitions.Count;
+        TabletGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var block = new TextBlock { Text = text, FontSize = 11, Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = margin };
+        Grid.SetRow(block, row);
+        Grid.SetColumn(block, column);
+        Grid.SetColumnSpan(block, span);
+        TabletGrid.Children.Add(block);
     }
 
     /// <summary>Late icon (e.g. a unique downloaded after the tooltip opened).</summary>

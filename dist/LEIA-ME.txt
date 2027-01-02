@@ -9,6 +9,7 @@ INSTALAR
 
 USAR (o jogo em Janela ou Tela cheia em janela)
   Ctrl+D          com o mouse em cima de um item: mostra o preço
+                  (em tablets mostra também perigo, moedas e drop bom)
   Ctrl+Shift+D    com o inventário aberto: preço em cima de cada item (de novo, Esc ou I fecha)
                   com o baú aberto também: mostra os preços da aba do baú
   Ctrl+Shift+E    com o painel "Runeshape Combinations" do Expedition, a janela "Favours" do

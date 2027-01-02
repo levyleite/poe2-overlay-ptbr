@@ -75,6 +75,33 @@ public class PriceBookTests
         var r = new PriceCheckService(data.Parser, data.Indexes, () => book)
             .Check("Classe do Item: Anéis\nRaridade: Raro\nVórtice Sombrio\nAnel de Rubi\n--------\nNível do Item: 80\n");
         Assert.Equal(PriceCheckStatus.NotPriced, r.Status);
+        Assert.Null(r.Tablet);
+    }
+
+    [Theory]
+    [InlineData("Magic", "Challenger's Ritual Tablet of Omens", "Ritual Favours in Map have 50% increased chance to be Omens")]
+    [InlineData("Rare", "Cyclopean Challenge\nRitual Tablet", "Ritual Favours in Map have 50% increased chance to be Omens")]
+    public void Tablet_is_rated_and_searched_on_the_trade_site(string rarity, string name, string mod)
+    {
+        var data = OverlayData.Load();
+        var book = Book();
+        var r = new PriceCheckService(data.Parser, data.Indexes, () => book, data.Stats)
+            .Check($"Item Class: Tablet\nRarity: {rarity}\n{name}\n--------\nItem Level: 79\n--------\n{mod}\n");
+        Assert.Equal("Ritual Tablet", r.EnglishName);
+        Assert.NotNull(r.Trade);
+        Assert.Equal(Poe2Overlay.Domain.Items.TabletLevel.High, r.Tablet?.Special);
+    }
+
+    [Fact]
+    public void Plain_tablet_has_the_price_of_its_base()
+    {
+        var data = OverlayData.Load();
+        var book = Book();
+        book.AddItemOverview("PrecursorTablets", """{"lines":[{"name":"Ritual Tablet","baseType":"Ritual Tablet","variant":"Rare","primaryValue":9,"listingCount":900},{"name":"Ritual Tablet","baseType":"Ritual Tablet","variant":"Normal","primaryValue":0.5,"listingCount":300}]}""");
+        var r = new PriceCheckService(data.Parser, data.Indexes, () => book, data.Stats)
+            .Check("Classe do Item: Tábua\nRaridade: Normal\nTábua de Ritual\n--------\nNível do Item: 79\n");
+        Assert.Equal(0.5, r.UnitDivine);
+        Assert.Null(r.Tablet);
     }
 }
 

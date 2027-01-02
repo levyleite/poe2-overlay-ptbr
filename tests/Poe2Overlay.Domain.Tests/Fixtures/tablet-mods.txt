@@ -1,0 +1,83 @@
+// Modifiers that tablets can roll in 1.0 (poe2db.tw), as the reference text used in stats.ndjson
+# additional Rare Monsters are spawned from Abysses in Map
+# extra pack of Monsters around Vaal Beacons in Map
+#% chance for an extra packs of Monsters around Vaal Beacons in Map
+#% chance to add a Vaal Beacon Unique Monster to the Map
+#% chance to gain an additional Crystal from Vaal Beacons in Map
+#% increased Effectiveness of Rare Breach Monsters in Map
+#% increased Expedition Explosive Area of Effect in Map
+#% increased Expedition Monster Rarity in Map
+#% increased Experience gain in Map
+#% increased Gold found in Map
+#% increased Pack Size for Monsters around Vaal Beacons in Map
+#% increased Pack Size in Map
+#% increased Quantity of Expedition Logbooks dropped by Runic Monsters in Map
+#% increased Quantity of Hiveblood found in Map
+#% increased Quantity of Items dropped by Map Bosses
+#% increased Quantity of Waystones dropped by Map Bosses
+#% increased Quantity of Waystones found in Map
+#% increased Quantity of Wombgifts found in Map
+#% increased Rarity of Items dropped by Map Bosses
+#% increased Rarity of Items found in Map
+#% increased Stack size of Simulacrum Splinters found in Map
+#% increased chance Vaal Beacon Chests are Rare in Map
+#% increased chance Vaal Beacons summon additional Monsters in Map
+#% increased chance for Abyssal monsters in Map to have Abyssal Modifiers
+#% increased chance for Desecrated Currency from Abysses in Map
+Abyss Pits in Map are twice as likely to have Rewards
+Abyssal Monsters have #% increased Effectiveness for each closed Pit, up to 100%
+Abysses in Map have #% increased chance to lead to an Abyssal Depths
+Abysses in Map spawn #% increased Monsters
+Breaches in Map have #% increased Pack Size
+Deferring Favours at Ritual Altars in Map costs #% increased Tribute
+Delirium Encounters in Map are #% more likely to spawn Unique Bosses
+Delirium Fog in Map applies #% increased Deliriousness to Players
+Delirium Fog in Map dissipates #% faster
+Delirium Fog in Map lasts # additional seconds before dissipating
+Delirium Fog in Map spawns #% increased Fracturing Mirrors
+Delirium Fog in Map spawns #% increased Mirror Shards
+Delirium Monsters in Map have #% increased Pack Size
+Expeditions contain 1 Additional Boss encased in ice in Map
+Expeditions contain 1 Additional Verisium Sentry in Map
+Expeditions contain 1 Vaal Relic in Map
+Expeditions contain 1 buried Strongbox in Map
+Expeditions have #% Surpassing chance to Duplicate Runic Monsters in Map
+Expeditions have #% Surpassing chance to contain an additional Verisium Remnant
+Favours Deferred at Ritual Altars in Map reappear #% sooner
+Favours Rerolled at Ritual Altars in Map have #% chance to cost no Tribute
+Map Bosses grant #% increased Experience
+Map contains an additional Abyss
+Map contains #% increased number of Runic Monster Markers
+Map contains an additional Azmeri Spirit
+Map contains an additional Essence
+Map contains an additional Rare Chest
+Map contains an additional Shrine
+Map contains an additional Strongbox
+Map contains an additional Summoning Circle
+Map has # additional random Modifier
+Map has #% chance to contain four additional Abysses
+Map has #% increased Magic Monsters
+Map has #% increased Monster Rarity
+Map has #% increased chance to contain Azmeri Spirits
+Map has #% increased chance to contain Essences
+Map has #% increased chance to contain Rogue Exiles
+Map has #% increased chance to contain Shrines
+Map has #% increased chance to contain Strongboxes
+Map has #% increased chance to contain a Summoning Circle
+Map has #% increased number of Rare Monsters
+Map is inhabited by # additional Rogue Exile
+Monsters Sacrificed at Ritual Altars in Map grant #% increased Tribute
+Monsters from Verisium Remnants drop #% increased Verisium
+Monsters have #% increased Effectiveness
+Rerolling Favours at Ritual Altars in Map costs #% increased Tribute
+Revived Monsters from Ritual Altars in Map have #% increased chance to be Magic
+Revived Monsters from Ritual Altars in Map have #% increased chance to be Rare
+Ritual Altars in Map allow rerolling Favours an additional time
+Ritual Favours in Map have #% increased chance to be Omens
+Slaying Rare Monsters in Map pauses the Delirium Mirror Timer for 1 second
+The first unearthed Runic Monster will be a Rare Monster in Map
+Unique Monsters have # additional Rare Modifier
+Unstable Breaches in Map have #% increased chance to contain Vruun, Marshal of Xesht
+Unstable Breaches in Map spawn an additional Rare Monster when Stabilised
+Verisium Remnants have #% chance to add an additional Runic Modifier in Map
+Wombgifts have #% chance to drop one Level higher in Map

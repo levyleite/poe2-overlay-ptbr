@@ -34,6 +34,13 @@ lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o tot
 - Equipamentos, joias, waystones e itens grandes não são precificados neste modo (use Ctrl+D no item).
 - Cada leitura fica salva em `%APPDATA%\Poe2OverlayPtBr\scans` (`SaveScans`) para ajustar o reconhecimento.
 
+## Tablets (Ctrl+D)
+No Ctrl+D em um tablet mágico ou raro, além do preço de parecidos no trade, aparece a avaliação dos mods: **perigo**, **drop de moedas**,
+**drop bom** (Omens, Essences, Waystones etc.) e ouro.
+- A lista de mods é a do 1.0 (poe2db); os pesos são uma estimativa nossa, guiada pelo texto dos mods e pelo guia de tablets da Maxroll. Não são taxas de drop.
+- Conta só o tablet: o waystone, os outros tablets e a sua build também mudam o perigo.
+- Mod desconhecido é avisado no painel. Tablets únicos mostram só o preço.
+
 ## Recompensas do Expedition, do Ritual e do War Spoils (Ctrl+Shift+E)
 Com o painel "Runeshape Combinations" (Expedition) ou a janela "Favours" (Ritual) ou "War Spoils" aberta, a mesma tecla tira **um** print,
 descobre qual delas está aberta e escreve o preço nas recompensas, destacando a melhor. Um clique, Esc ou a tecla de novo fecha.

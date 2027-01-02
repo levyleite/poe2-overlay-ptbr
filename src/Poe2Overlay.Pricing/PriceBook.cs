@@ -60,6 +60,13 @@ public sealed class PriceBook
         return true;
     }
 
+    /// <summary>A non-unique tablet by base; poe.ninja's variant is the rarity ("Normal", "Magic", "Rare").</summary>
+    public bool TryGetTablet(string englishBase, string rarity, out UniquePrice price)
+    {
+        price = _uniques.GetValueOrDefault(TextNormalizer.Normalize(englishBase))?.FirstOrDefault(u => u.Variant == rarity)!;
+        return price is not null;
+    }
+
     public void AddExchangeOverview(string category, string json)
     {
         var dto = JsonSerializer.Deserialize<ExchangeDto>(json) ?? throw new InvalidDataException($"poe.ninja {category}: resposta vazia");

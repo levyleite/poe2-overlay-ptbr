@@ -65,6 +65,14 @@
                         </StackPanel>
                     </Grid>
 
+                    <!-- tablets: danger / loot / special rewards, filled in code -->
+                    <Grid x:Name="TabletGrid" Margin="14,9,14,2" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+
                     <TextBlock x:Name="DetailText" Foreground="{StaticResource Muted}" FontSize="11" Margin="14,6,14,0" TextWrapping="Wrap" />
                     <TextBlock x:Name="FooterText" Foreground="{StaticResource Faint}" FontSize="9.5" Margin="14,6,14,8" HorizontalAlignment="Right" />
                 </StackPanel>

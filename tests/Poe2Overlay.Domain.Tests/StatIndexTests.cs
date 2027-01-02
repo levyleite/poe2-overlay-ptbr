@@ -48,6 +48,14 @@ public class StatIndexTests
     }
 
     [Fact]
+    public void A_number_fixed_in_the_text_is_not_a_value()
+    {
+        var m = En.Value.Match("Abyssal Monsters have 12% increased Effectiveness for each closed Pit, up to 100%");
+        Assert.Equal(12, m?.Value);
+        Assert.Equal(40, Pt.Value.Match("Mapa tem 40% de chance de conter 4 Abismos adicionais")?.Value);
+    }
+
+    [Fact]
     public void Marks_implicit_and_ignores_properties()
     {
         Assert.Equal(ModKind.Implicit, En.Value.Match("+30 to Intelligence (implicit)")?.Kind);

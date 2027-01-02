@@ -27,7 +27,7 @@ internal static class Preview
         var iconDir = Path.Combine(AppSettings.AppDataDirectory, "icons");
         var en = data.Indexes.First(i => i.Language == "en");
         var icons = new ItemIcons(en, iconDir);
-        var service = new PriceCheckService(data.Parser, data.Indexes, () => book);
+        var service = new PriceCheckService(data.Parser, data.Indexes, () => book, data.Stats);
 
         string[] samples =
         [
@@ -35,6 +35,8 @@ internal static class Preview
             "Classe do Item: Itens Empilháveis\nRaridade: Moeda\nOrbe Exaltado\n--------\nTamanho da Pilha: 12/20\n",
             "Classe do Item: Armaduras de Corpo\nRaridade: Único\nTemporalis\nTraje de Seda\n--------\nNível do Item: 79\n",
             "Classe do Item: Anéis\nRaridade: Raro\nVórtice Sombrio\nAnel de Rubi\n--------\nNível do Item: 80\n",
+            "Item Class: Tablet\nRarity: Rare\nCyclopean Challenge\nRitual Tablet\n--------\nItem Level: 79\n--------\nAdds Ritual Altars to a Map\n10 uses remaining\n--------\nMonsters have 10% increased Effectiveness\nMap has 30% increased Magic Monsters\nMap has 74% increased chance to contain Shrines\n",
+            "Item Class: Tablet\nRarity: Rare\nDread Design\nAbyss Tablet\n--------\nItem Level: 79\n--------\nAdds Abysses to a Map\n7 uses remaining\n--------\nMonsters have 15% increased Effectiveness\n34% increased Gold found in Map\nAbyssal Monsters have 12% increased Effectiveness for each closed Pit, up to 100%\nAbysses in Map have 20% increased chance to lead to an Abyssal Depths\n",
         ];
         var overlay = new OverlayWindow();
         for (var i = 0; i < samples.Length; i++)

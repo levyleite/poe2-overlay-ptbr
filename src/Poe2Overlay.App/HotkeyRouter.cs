@@ -348,7 +348,8 @@ internal sealed class HotkeyRouter
         var footer = book is null ? timing : $"{book.League} · preços de {book.FetchedAt.ToLocalTime():HH:mm} · {timing}";
         var icons = _itemIcons();
         var icon = icons?.Get(result.EnglishName);
-        _ui.Invoke(() => _overlay.ShowResult(result, cursor, footer, TimeSpan.FromSeconds(Math.Max(1, _settings.TooltipSeconds)),
+        var seconds = Math.Max(result.Tablet is null ? 1 : 10, _settings.TooltipSeconds); // a tablet has more to read
+        _ui.Invoke(() => _overlay.ShowResult(result, cursor, footer, TimeSpan.FromSeconds(seconds),
             book?.ExaltedPerDivine ?? 0, icon, icons));
         if (icon is null && icons is not null && result.EnglishName is not null)
             _ = FetchIconLaterAsync(icons, result.EnglishName, cursor);
