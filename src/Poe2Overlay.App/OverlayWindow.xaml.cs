@@ -66,7 +66,7 @@ public partial class OverlayWindow : Window
             }
         }
 
-        ShowTablet(r.Tablet);
+        ShowTablet(r.Map);
         DetailText.Text = r.Detail ?? "";
         DetailText.Visibility = string.IsNullOrEmpty(r.Detail) ? Visibility.Collapsed : Visibility.Visible;
         DetailText.Foreground = (Brush)FindResource(r.Status == PriceCheckStatus.Error ? "ErrorText" : "Muted");
@@ -84,7 +84,7 @@ public partial class OverlayWindow : Window
         _hideTimer.Start();
     }
 
-    private void ShowTablet(TabletRating? t)
+    private void ShowTablet(MapRating? t)
     {
         TabletGrid.Children.Clear();
         TabletGrid.RowDefinitions.Clear();
@@ -92,16 +92,20 @@ public partial class OverlayWindow : Window
         if (t is null) return;
 
         Brush good = Frozen(0x8F, 0xD0, 0x7A), medium = Frozen(0xE8, 0xC1, 0x70), bad = Frozen(0xE5, 0x6F, 0x5C), faint = (Brush)FindResource("Muted");
-        AddTabletRow("PERIGO", t.Danger switch { TabletLevel.High => "ALTO", TabletLevel.Medium => "MÉDIO", _ => "BAIXO" },
-            t.Danger switch { TabletLevel.High => bad, TabletLevel.Medium => medium, _ => good }, t.DangerReasons);
-        AddTabletRow("MOEDAS", t.Loot switch { TabletLevel.High => "DROP ALTO", TabletLevel.Medium => "DROP MÉDIO", _ => "DROP BAIXO" },
-            t.Loot switch { TabletLevel.High => good, TabletLevel.Medium => medium, _ => faint }, t.LootReasons);
-        AddTabletRow("DROP BOM", t.Special switch { TabletLevel.High => "ÓTIMO", TabletLevel.Medium => "TEM", _ => "NADA ESPECIAL" },
-            t.Special switch { TabletLevel.High => good, TabletLevel.Medium => medium, _ => faint }, t.SpecialReasons);
+        AddTabletRow("PERIGO", t.Danger switch { RatingLevel.High => "ALTO", RatingLevel.Medium => "MÉDIO", _ => "BAIXO" },
+            t.Danger switch { RatingLevel.High => bad, RatingLevel.Medium => medium, _ => good }, t.DangerReasons);
+        AddTabletRow(t.Waystone is null ? "MOEDAS" : "DROP", t.Loot switch { RatingLevel.High => "DROP ALTO", RatingLevel.Medium => "DROP MÉDIO", _ => "DROP BAIXO" },
+            t.Loot switch { RatingLevel.High => good, RatingLevel.Medium => medium, _ => faint }, t.LootReasons);
+        if (t.Waystone is { } w)
+            AddTabletRow("WAYSTONES", $"+{w.DropChance}%", w.DropChance >= 100 ? good : w.DropChance >= 60 ? medium : faint, []);
+        if (t.Waystone is null || t.SpecialReasons.Count > 0)
+            AddTabletRow("DROP BOM", t.Special switch { RatingLevel.High => "ÓTIMO", RatingLevel.Medium => "TEM", _ => "NADA ESPECIAL" },
+            t.Special switch { RatingLevel.High => good, RatingLevel.Medium => medium, _ => faint }, t.SpecialReasons);
         if (t.Gold is not null) AddTabletRow("OURO", t.Gold, medium, []);
 
         var notes = new List<string>();
         if (t.Others.Count > 0) notes.Add("Também: " + string.Join(" · ", t.Others));
+        if (t.Waystone?.Revives is { } revives) notes.Add(revives == 0 ? "Sem revives: morreu, perdeu o mapa" : revives == 1 ? "1 revive" : $"{revives} revives");
         if (t.UsesLeft is { } uses and < TabletRater.FullUses) notes.Add($"Restam {uses} de {TabletRater.FullUses} usos: pode valer menos");
         if (t.Unknown > 0) notes.Add(t.Unknown == 1 ? "1 mod que não conheço ficou de fora" : $"{t.Unknown} mods que não conheço ficaram de fora");
         foreach (var note in notes) AddTabletText(note, 0, 2, new Thickness(0, 4, 0, 0));

@@ -52,6 +52,9 @@ public sealed class AppSettings
     /// </summary>
     public string ExpeditionHotkey { get; set; } = "Ctrl+Shift+E";
 
+    /// <summary>Copies a stash search text that highlights good / dangerous waystones and tablets; each press gives the next one.</summary>
+    public string BulkFilterHotkey { get; set; } = "Ctrl+G";
+
     /// <summary>Runeshape reward list on screen (physical px). Null = derived from the screen height (measured at 1080p).</summary>
     public RegionSettings? ExpeditionRegion { get; set; }
 

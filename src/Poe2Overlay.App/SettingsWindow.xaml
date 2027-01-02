@@ -100,6 +100,8 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="10" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <StackPanel>
@@ -121,10 +123,16 @@
                         <Button x:Name="ExpeditionKey" Grid.Row="4" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
 
                         <StackPanel Grid.Row="6">
+                            <TextBlock Style="{StaticResource Label}" Text="Filtro de waystones e tablets" />
+                            <TextBlock Style="{StaticResource Hint}" Text="copia a busca; cole no baú com Ctrl+V" />
+                        </StackPanel>
+                        <Button x:Name="BulkFilterKey" Grid.Row="6" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="combo" />
+
+                        <StackPanel Grid.Row="8">
                             <TextBlock Style="{StaticResource Label}" Text="Fechar os preços" />
                             <TextBlock Style="{StaticResource Hint}" Text="além do Esc; o jogo recebe a tecla normalmente" />
                         </StackPanel>
-                        <Button x:Name="CloseKey" Grid.Row="6" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="single" />
+                        <Button x:Name="CloseKey" Grid.Row="8" Grid.Column="1" Style="{StaticResource KeyBox}" Tag="single" />
                     </Grid>
 
                     <CheckBox x:Name="AutoUpdateBox" Content="Atualizar o app sozinho quando sair versão nova" Margin="0,16,0,0"

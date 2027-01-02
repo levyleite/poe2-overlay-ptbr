@@ -34,6 +34,18 @@ lê o tamanho da pilha e escreve o preço em cima de cada quadradinho, com o tot
 - Equipamentos, joias, waystones e itens grandes não são precificados neste modo (use Ctrl+D no item).
 - Cada leitura fica salva em `%APPDATA%\Poe2OverlayPtBr\scans` (`SaveScans`) para ajustar o reconhecimento.
 
+## Waystones (Ctrl+D)
+No Ctrl+D em um waystone mágico ou raro aparecem o **perigo** (pelos mods), o **drop** (soma do próprio jogo: Item Rarity, Monster Rarity,
+Monster Effectiveness, Pack Size), a chance de outros waystones, os revives e o preço de waystones com drop parecido no trade.
+O perigo é uma estimativa nossa e não conhece a sua build.
+
+## Filtro em massa de waystones e tablets (Ctrl+G)
+O jogo só mostra os mods com o mouse em cima do item, e a regra é uma leitura por tecla; por isso o app não lê o baú inteiro. Em vez disso:
+1. Aperte Ctrl+G: o filtro vai para o clipboard (cada aperto troca: bons sem mod mortal → bons mesmo perigosos → perigosos).
+2. Clique na busca do baú ("Highlight Items") e aperte Ctrl+V: o jogo acende todos os que passam.
+- Só com o jogo em inglês. Itens não identificados não aparecem.
+- "Mod mortal" = menos resistência máxima, mapa tomado pelo Abyss, Marked for Death, ficar lento a cada skill, Abyss mais forte a cada fosso.
+
 ## Tablets (Ctrl+D)
 No Ctrl+D em um tablet mágico ou raro, além do preço de parecidos no trade, aparece a avaliação dos mods: **perigo**, **drop de moedas**,
 **drop bom** (Omens, Essences, Waystones etc.) e ouro.

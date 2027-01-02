@@ -105,6 +105,10 @@ public sealed partial class StatIndex
     [GeneratedRegex(@"\s*\((?<w>[^()\d]+)\)\s*$")]
     private static partial Regex Marker();
 
+    // advanced copy: "Players are periodically Cursed with Temporal Chains — Unscalable Value"
+    [GeneratedRegex(@"\s+—\s+[^—]*$")]
+    private static partial Regex CopyNote();
+
     private static readonly Dictionary<string, ModKind> Markers = new(StringComparer.Ordinal)
     {
         ["implicit"] = ModKind.Implicit, ["implicito"] = ModKind.Implicit,
@@ -121,6 +125,7 @@ public sealed partial class StatIndex
         item ??= ItemContext.Unknown;
         var line = rawLine.Trim();
         if (line.Length == 0 || line.StartsWith('{')) return null; // advanced-copy header
+        line = CopyNote().Replace(line, "");
         var kind = ModKind.Explicit;
         var marker = Marker().Match(line);
         if (marker.Success)

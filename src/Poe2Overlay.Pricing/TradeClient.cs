@@ -8,7 +8,9 @@ using Poe2Overlay.Domain.Trade;
 namespace Poe2Overlay.Pricing;
 
 /// <summary>A rare item to price: its base (English) and the modifiers recognized as trade stats.</summary>
-public sealed record RareQuery(string BaseTypeEnglish, IReadOnlyList<ModStat> Mods, int UnrecognizedLines);
+/// <param name="MapBonuses">Waystones: trade map filter id → the item's value.</param>
+public sealed record RareQuery(string BaseTypeEnglish, IReadOnlyList<ModStat> Mods, int UnrecognizedLines,
+    IReadOnlyDictionary<string, int>? MapBonuses = null);
 
 /// <summary>What the trade site has for sale that looks like the item.</summary>
 /// <param name="PricesDivine">Asking prices of the cheapest listings, ascending, in Divine.</param>
@@ -70,7 +72,9 @@ public sealed class TradeClient
                              .DistinctBy(m => m.TradeId).Take(MaxFilters).ToList();
         var need = mods.Count <= 2 ? mods.Count : mods.Count - 1;
 
-        var (id, total, ids) = await SearchAsync(BuildQuery(query.BaseTypeEnglish, mods, need), league, ct);
+        var (id, total, ids) = await SearchAsync(BuildQuery(query.BaseTypeEnglish, mods, need, query.MapBonuses), league, ct);
+        if (total == 0 && query.MapBonuses is { Count: > 0 } && Blocked is null)
+            (id, total, ids) = await SearchAsync(BuildQuery(query.BaseTypeEnglish, mods, need, query.MapBonuses, 0.6), league, ct);
         if (total == 0 && need >= 3 && Blocked is null)
         {
             need--; // nothing that close: allow one more mod to differ (second and last search)
@@ -105,7 +109,8 @@ public sealed class TradeClient
         ["sort"] = new JsonObject { ["price"] = "asc" },
     };
 
-    internal static JsonObject BuildQuery(string baseType, IReadOnlyList<ModStat> mods, int need)
+    internal static JsonObject BuildQuery(string baseType, IReadOnlyList<ModStat> mods, int need,
+        IReadOnlyDictionary<string, int>? mapBonuses = null, double bonusSlack = ValueSlack)
     {
         var filters = new JsonArray();
         foreach (var m in mods)
@@ -126,6 +131,17 @@ public sealed class TradeClient
         if (filters.Count > 0)
             stats.Add(new JsonObject { ["type"] = "count", ["value"] = new JsonObject { ["min"] = need }, ["filters"] = filters });
 
+        var itemFilters = new JsonObject
+        {
+            ["type_filters"] = new JsonObject { ["filters"] = new JsonObject { ["rarity"] = new JsonObject { ["option"] = "nonunique" } } },
+        };
+        if (mapBonuses is { Count: > 0 })
+            itemFilters["map_filters"] = new JsonObject
+            {
+                ["filters"] = new JsonObject(mapBonuses.Select(b =>
+                    KeyValuePair.Create<string, JsonNode?>(b.Key, new JsonObject { ["min"] = (int)Math.Floor(b.Value * bonusSlack) }))),
+            };
+
         return new JsonObject
         {
             ["query"] = new JsonObject
@@ -133,10 +149,7 @@ public sealed class TradeClient
                 ["status"] = new JsonObject { ["option"] = "online" },
                 ["type"] = baseType,
                 ["stats"] = stats,
-                ["filters"] = new JsonObject
-                {
-                    ["type_filters"] = new JsonObject { ["filters"] = new JsonObject { ["rarity"] = new JsonObject { ["option"] = "nonunique" } } },
-                },
+                ["filters"] = itemFilters,
             },
             ["sort"] = new JsonObject { ["price"] = "asc" },
         };

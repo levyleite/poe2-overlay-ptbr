@@ -1,0 +1,55 @@
+// Waystone modifiers of 1.0 (poe2db.tw), lowest value of each range
+Monsters deal 5% of Damage as Extra Fire
+Monsters deal 5% of Damage as Extra Cold
+Monsters deal 5% of Damage as Extra Lightning
+5% increased Monster Damage
+Monsters have 80% increased Critical Hit Chance
+Monsters have +11% Critical Damage Bonus
+10% more Monster Life
++20% Monster Elemental Resistances
+Monsters are Armoured
+Monsters are Evasive
+Monsters gain 12% of maximum Life as Extra maximum Energy Shield
+Monsters have 13% chance to Poison on Hit
+Monsters have 5% chance to inflict Bleeding on Hit
+Monsters have 30% increased Ailment Threshold
+Monsters have 30% increased Stun Threshold
+Monsters Break Armour equal to 15% of Physical Damage dealt
+Monsters have 10% increased Accuracy Rating
+Monsters deal 5% of Damage as Extra Chaos
+Monsters have 50% increased Stun Buildup
+Monster have 60% increased Elemental Ailment Application
+Players are periodically Cursed with Enfeeble
+Players are periodically Cursed with Temporal Chains
+Players are periodically Cursed with Elemental Weakness
+Area has patches of Ignited Ground
+Area has patches of Chilled Ground
+Area has patches of Shocked Ground
+Monster Damage Penetrates 6% Elemental Resistances
+-4% maximum Player Resistances
+Players gain 24% reduced Flask Charges
+Players have 29% less Recovery Rate of Life and Energy Shield
+Players have 20% less Cooldown Recovery Rate
+Monsters take 15% reduced Extra Damage from Critical Hits
+30% less effect of Curses on Monsters
+3 additional Rare Monsters are spawned from Abysses
+Area is overrun by the Abyssal
+Area contains 14 additional Abysses
+Abysses spawn 50% increased Monsters
+Abyssal Monsters grant 50% increased Experience
+Abysses lead to an Abyssal Depths
+Abysses lead to an Abyssal Boss
+Abyss Pits have 50% chance to spawn all Monsters as at least Magic
+Abyss Cracks have 40% chance to spawn all Monsters as at least Magic
+Abyssal Monsters have increased Difficulty and Reward for each closed Pit
+Area contains 1 additional Incubator Queens
+Area has patches of Mana Siphoning Ground
+Natural Rare Monsters in Area have 1 extra Abyssal Modifiers
+Natural Rare Monsters in Area Eat the Souls of slain Monsters in their Presence
+Players steal the Eaten Souls of Slain Rare Monsters in Area
+Abyss Pits in Area always have Rewards
+Monsters inflict 1 Grasping Vines on Hit
+Players have 3% less Movement and Skill Speed for each time they've used a Skill Recently
+Players and their Minions deal no damage for 3 out of every 10 seconds
+Players are Marked for Death for 10 seconds\nafter killing a Rare or Unique monster
+Monsters have 10% increased Attack, Cast and Movement Speed

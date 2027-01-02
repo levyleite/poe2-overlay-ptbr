@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using Poe2Overlay.Core.Capture;
 using Poe2Overlay.Core.Input;
+using Poe2Overlay.Domain.Items;
 using Poe2Overlay.Features;
 using Poe2Overlay.Features.PriceCheck;
 using Poe2Overlay.Pricing;
@@ -321,6 +322,7 @@ internal sealed class HotkeyRouter
             }
 
             if (_settings.SaveCaptures) SaveCapture(capture.Text);
+            _clientIsPortuguese = capture.Text.TrimStart().StartsWith("Classe do Item", StringComparison.Ordinal);
             var result = _priceCheck.Check(capture.Text);
             Log.Info($"price check {capture.ElapsedMs} ms: {result.Status} \"{result.Title}\" → {result.EnglishName} = {result.UnitPrice}");
             Show(result, cursor, $"{capture.ElapsedMs} ms");
@@ -332,6 +334,28 @@ internal sealed class HotkeyRouter
             Show(new PriceCheckResult(PriceCheckStatus.Error, "Erro", Detail: ex.Message), cursor, "");
         }
         finally { Interlocked.Exchange(ref _busy, 0); }
+    }
+
+    private bool _clientIsPortuguese;
+    private int _filterIndex = -1;
+    private DateTime _filterAt = DateTime.MinValue;
+
+    /// <summary>
+    /// Handler for the bulk press: puts the next search text on the clipboard for the player to paste in the stash
+    /// search box, where the game highlights every match. Nothing is read from or sent to the game.
+    /// </summary>
+    public void OnBulkFilterPressed()
+    {
+        if (_settings.RequireGameForeground && !GameWindow.IsForeground(_settings.GameWindowTitle)) return;
+        if (_clientIsPortuguese) { _notify("O filtro de waystones e tablets só funciona com o jogo em inglês, por enquanto."); return; }
+        var now = DateTime.UtcNow;
+        _filterIndex = now - _filterAt < TimeSpan.FromSeconds(20) ? (_filterIndex + 1) % MapSearchFilters.All.Count : 0;
+        _filterAt = now;
+        var filter = MapSearchFilters.All[_filterIndex];
+        if (!ClipboardCapture.TryWriteText(filter.Text)) { _notify("Não consegui copiar o filtro. Tente de novo."); return; }
+        Log.Info($"filtro em massa: {filter.Name}");
+        _notify($"Filtro {_filterIndex + 1} de {MapSearchFilters.All.Count}: {filter.Name}\n{filter.Explanation}\n" +
+                $"Clique na busca do baú e aperte Ctrl+V. {_settings.BulkFilterHotkey} de novo troca o filtro.");
     }
 
     /// <summary>Tray action: price the text already on the clipboard (no keys sent). Useful to test outside the game.</summary>
@@ -348,7 +372,7 @@ internal sealed class HotkeyRouter
         var footer = book is null ? timing : $"{book.League} · preços de {book.FetchedAt.ToLocalTime():HH:mm} · {timing}";
         var icons = _itemIcons();
         var icon = icons?.Get(result.EnglishName);
-        var seconds = Math.Max(result.Tablet is null ? 1 : 10, _settings.TooltipSeconds); // a tablet has more to read
+        var seconds = Math.Max(result.Map is null ? 1 : 10, _settings.TooltipSeconds); // tablets and waystones have more to read
         _ui.Invoke(() => _overlay.ShowResult(result, cursor, footer, TimeSpan.FromSeconds(seconds),
             book?.ExaltedPerDivine ?? 0, icon, icons));
         if (icon is null && icons is not null && result.EnglishName is not null)

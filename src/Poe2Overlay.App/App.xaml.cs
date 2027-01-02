@@ -17,6 +17,7 @@ public partial class App : Application
     private const int PriceHotkeyId = 0xB001;
     private const int InventoryHotkeyId = 0xB002;
     private const int ExpeditionHotkeyId = 0xB003;
+    private const int BulkFilterHotkeyId = 0xB004;
 
     private AppSettings _settings = null!;
     private PriceStore _prices = null!;
@@ -169,6 +170,7 @@ public partial class App : Application
         RegisterHotkey(_settings.KeyboardHotkey, PriceHotkeyId);
         RegisterHotkey(_settings.InventoryHotkey, InventoryHotkeyId);
         RegisterHotkey(_settings.ExpeditionHotkey, ExpeditionHotkeyId);
+        RegisterHotkey(_settings.BulkFilterHotkey, BulkFilterHotkeyId);
     }
 
     private SettingsWindow? _settingsWindow;
@@ -178,7 +180,7 @@ public partial class App : Application
         if (_settingsWindow is not null) { _settingsWindow.Activate(); return; }
         var close = _settings.OverlayCloseKeys.FirstOrDefault(k => !k.Equals("Escape", StringComparison.OrdinalIgnoreCase)
                                                                    && !k.Equals("Esc", StringComparison.OrdinalIgnoreCase)) ?? "";
-        var current = new HotkeyChoice(_settings.KeyboardHotkey, _settings.InventoryHotkey, _settings.ExpeditionHotkey, close, _settings.AutoUpdate);
+        var current = new HotkeyChoice(_settings.KeyboardHotkey, _settings.InventoryHotkey, _settings.ExpeditionHotkey, _settings.BulkFilterHotkey, close, _settings.AutoUpdate);
         _settingsWindow = new SettingsWindow(current, ApplyHotkeys);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
@@ -189,9 +191,9 @@ public partial class App : Application
     private string? ApplyHotkeys(HotkeyChoice c)
     {
         var handle = _hotkeySource!.Handle;
-        var ids = new[] { PriceHotkeyId, InventoryHotkeyId, ExpeditionHotkeyId };
-        var old = new[] { _settings.KeyboardHotkey, _settings.InventoryHotkey, _settings.ExpeditionHotkey };
-        var wanted = new[] { c.Price, c.Inventory, c.Expedition };
+        var ids = new[] { PriceHotkeyId, InventoryHotkeyId, ExpeditionHotkeyId, BulkFilterHotkeyId };
+        var old = new[] { _settings.KeyboardHotkey, _settings.InventoryHotkey, _settings.ExpeditionHotkey, _settings.BulkFilterHotkey };
+        var wanted = new[] { c.Price, c.Inventory, c.Expedition, c.BulkFilter };
         foreach (var id in ids) KeyboardHotkey.Unregister(handle, id);
 
         string? error = null;
@@ -209,12 +211,13 @@ public partial class App : Application
         _settings.KeyboardHotkey = c.Price;
         _settings.InventoryHotkey = c.Inventory;
         _settings.ExpeditionHotkey = c.Expedition;
+        _settings.BulkFilterHotkey = c.BulkFilter;
         _settings.OverlayCloseKeys = string.IsNullOrEmpty(c.CloseKey) ? ["Escape"] : ["Escape", c.CloseKey];
         _settings.AutoUpdate = c.AutoUpdate;
         _closeKeys = _settings.OverlayCloseKeys.Select(k => KeyboardHook.TryParseKey(k, out var vk) ? vk : 0).Where(vk => vk != 0).ToHashSet();
         _settings.Save();
-        Log.Info($"teclas: item {c.Price}, inventário {c.Inventory}, expedition {c.Expedition}, fechar Esc/{c.CloseKey}");
-        Notify($"Teclas salvas.\nItem: {c.Price} · Inventário: {c.Inventory} · Expedition: {c.Expedition}", WinForms.ToolTipIcon.Info);
+        Log.Info($"teclas: item {c.Price}, inventário {c.Inventory}, expedition {c.Expedition}, filtro {c.BulkFilter}, fechar Esc/{c.CloseKey}");
+        Notify($"Teclas salvas.\nItem: {c.Price} · Inventário: {c.Inventory} · Expedition: {c.Expedition} · Filtro: {c.BulkFilter}", WinForms.ToolTipIcon.Info);
         return null;
     }
 
@@ -288,12 +291,13 @@ public partial class App : Application
 
     private nint HotkeyWndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        if (msg == KeyboardHotkey.WmHotkey && (wParam == PriceHotkeyId || wParam == InventoryHotkeyId || wParam == ExpeditionHotkeyId))
+        if (msg == KeyboardHotkey.WmHotkey && (wParam == PriceHotkeyId || wParam == InventoryHotkeyId || wParam == ExpeditionHotkeyId || wParam == BulkFilterHotkeyId))
         {
             handled = true;
             var (x, y) = GameWindow.CursorPosition();
             if (wParam == PriceHotkeyId) _router.OnPriceCheckPressed(new ScreenPoint(x, y));
             else if (wParam == InventoryHotkeyId) _router.OnInventoryPressed(new ScreenPoint(x, y));
+            else if (wParam == BulkFilterHotkeyId) _router.OnBulkFilterPressed();
             else _router.OnExpeditionPressed();
         }
         return 0;
@@ -399,7 +403,7 @@ public partial class App : Application
         menu.Items.Add("Procurar atualização", null, async (_, _) => await CheckForUpdateAsync(manual: true));
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Sobre", null, (_, _) => MessageBox.Show(
-            $"Poe2 Overlay pt-BR {Updater.Current}\n\nUma tecla = uma leitura:\n  {_settings.KeyboardHotkey}: item sob o mouse\n  {_settings.InventoryHotkey}: inventário inteiro (e a aba do baú, se aberta)\n  {_settings.ExpeditionHotkey}: recompensas do Expedition, do Ritual ou do War Spoils\n\n" +
+            $"Poe2 Overlay pt-BR {Updater.Current}\n\nUma tecla = uma leitura:\n  {_settings.KeyboardHotkey}: item sob o mouse\n  {_settings.InventoryHotkey}: inventário inteiro (e a aba do baú, se aberta)\n  {_settings.ExpeditionHotkey}: recompensas do Expedition, do Ritual ou do War Spoils\n  {_settings.BulkFilterHotkey}: filtro para achar waystones e tablets bons na busca do baú\n\n" +
             "Preços: poe.ninja. Tradução pt→en: dados do Exiled Exchange 2 (MIT).\n\n" + AppSettings.Disclaimer,
             "Sobre", MessageBoxButton.OK, MessageBoxImage.Information));
         menu.Items.Add("Sair", null, (_, _) => Shutdown());
@@ -452,7 +456,7 @@ public partial class App : Application
         _keyboardHook?.Dispose();
         if (_hotkeySource is not null)
         {
-            foreach (var id in new[] { PriceHotkeyId, InventoryHotkeyId, ExpeditionHotkeyId }) KeyboardHotkey.Unregister(_hotkeySource.Handle, id);
+            foreach (var id in new[] { PriceHotkeyId, InventoryHotkeyId, ExpeditionHotkeyId, BulkFilterHotkeyId }) KeyboardHotkey.Unregister(_hotkeySource.Handle, id);
             _hotkeySource.Dispose();
         }
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }

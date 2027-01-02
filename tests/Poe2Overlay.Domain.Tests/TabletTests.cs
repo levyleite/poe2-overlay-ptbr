@@ -14,13 +14,13 @@ public class TabletTests
     private static readonly Dictionary<string, StatIndex> Stats =
         new[] { "pt", "en" }.ToDictionary(l => l, l => StatIndex.Load(l, Path.Combine(DataDir, l, "stats.ndjson")));
 
-    private static TabletRating Rate(string text, string englishBase = "Ritual Tablet")
+    private static MapRating Rate(string text, string englishBase = "Ritual Tablet")
     {
         Assert.True(Parser.Value.TryParse(text, out var item, out var error), error);
         return TabletRater.Rate(item, Stats[item.Language], englishBase);
     }
 
-    private static TabletRating RateMods(params string[] mods) =>
+    private static MapRating RateMods(params string[] mods) =>
         Rate("Item Class: Tablet\nRarity: Rare\nCyclopean Challenge\nRitual Tablet\n--------\nItem Level: 79\n--------\nAdds Ritual Altars to a Map\n10 uses remaining\n--------\n"
              + string.Join('\n', mods) + "\n--------\nCan be used in a personal Map Device to add modifiers to a Map.\n");
 
@@ -28,9 +28,9 @@ public class TabletTests
     public void Rates_a_real_captured_tablet()
     {
         var r = Rate(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "en-tablet.txt")), "Irradiated Tablet");
-        Assert.Equal(TabletLevel.Medium, r.Danger); // unique monsters with one more modifier
-        Assert.Equal(TabletLevel.Medium, r.Loot);
-        Assert.Equal(TabletLevel.Low, r.Special);
+        Assert.Equal(RatingLevel.Medium, r.Danger); // unique monsters with one more modifier
+        Assert.Equal(RatingLevel.Medium, r.Loot);
+        Assert.Equal(RatingLevel.Low, r.Special);
         Assert.Equal("+34%", r.Gold);
         Assert.Equal(7, r.UsesLeft);
         Assert.Equal(0, r.Unknown);
@@ -41,7 +41,7 @@ public class TabletTests
     public void Ritual_tablet_with_weak_mods_is_safe_and_nothing_special()
     {
         var r = RateMods("Monsters have 10% increased Effectiveness", "Map has 30% increased Magic Monsters", "Map has 74% increased chance to contain Shrines");
-        Assert.Equal((TabletLevel.Low, TabletLevel.Medium, TabletLevel.Low), (r.Danger, r.Loot, r.Special));
+        Assert.Equal((RatingLevel.Low, RatingLevel.Medium, RatingLevel.Low), (r.Danger, r.Loot, r.Special));
         Assert.Equal(["monstros 10% mais fortes"], r.DangerReasons);
         Assert.Equal(10, r.UsesLeft);
         Assert.Equal(0, r.Unknown);
@@ -51,7 +51,7 @@ public class TabletTests
     public void Two_strong_mods_are_high_loot_and_omens_are_great()
     {
         var r = RateMods("Monsters have 15% increased Effectiveness", "Map has 35% increased number of Rare Monsters", "Ritual Favours in Map have 70% increased chance to be Omens");
-        Assert.Equal((TabletLevel.Medium, TabletLevel.High, TabletLevel.High), (r.Danger, r.Loot, r.Special));
+        Assert.Equal((RatingLevel.Medium, RatingLevel.High, RatingLevel.High), (r.Danger, r.Loot, r.Special));
     }
 
     [Fact]

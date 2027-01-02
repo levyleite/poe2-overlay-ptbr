@@ -4,21 +4,25 @@ using Poe2Overlay.Domain.Trade;
 
 namespace Poe2Overlay.Domain.Items;
 
-public enum TabletLevel { Low, Medium, High }
+public enum RatingLevel { Low, Medium, High }
 
-/// <summary>What a tablet does to the map it is used on, in plain words.</summary>
-/// <param name="Danger">How much harder the map gets because of this tablet alone.</param>
+/// <summary>What a tablet or waystone does to the map, in plain words.</summary>
+/// <param name="Danger">How much harder the map gets because of this item alone.</param>
 /// <param name="Loot">How much it raises the general drop (currency included).</param>
 /// <param name="Special">How good its mechanic-specific rewards are (Low = nothing special).</param>
 /// <param name="Gold">"+34%", or null.</param>
 /// <param name="Others">Mods that are neither danger nor profit.</param>
 /// <param name="UsesLeft">Uses remaining, when the text says it.</param>
 /// <param name="Unknown">Mod lines not recognized, so not counted.</param>
-public sealed record TabletRating(
-    TabletLevel Danger, IReadOnlyList<string> DangerReasons,
-    TabletLevel Loot, IReadOnlyList<string> LootReasons,
-    TabletLevel Special, IReadOnlyList<string> SpecialReasons,
-    string? Gold, IReadOnlyList<string> Others, int? UsesLeft, int Unknown);
+public sealed record MapRating(
+    RatingLevel Danger, IReadOnlyList<string> DangerReasons,
+    RatingLevel Loot, IReadOnlyList<string> LootReasons,
+    RatingLevel Special, IReadOnlyList<string> SpecialReasons,
+    string? Gold, IReadOnlyList<string> Others, int? UsesLeft, int Unknown)
+{
+    /// <summary>Header bonuses, when the item is a waystone.</summary>
+    public WaystoneStats? Waystone { get; init; }
+}
 
 /// <summary>
 /// Rates a tablet from its modifiers. The mod list is the 1.0 pool (poe2db.tw); the weights are a judgement, based on
@@ -153,7 +157,7 @@ public static partial class TabletRater
     [GeneratedRegex(@"^(?:(?<n>\d+) uses? remaining|Restam? (?<n>\d+) utiliza.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex Uses();
 
-    public static TabletRating Rate(ItemModel item, StatIndex stats, string englishBase)
+    public static MapRating Rate(ItemModel item, StatIndex stats, string englishBase)
     {
         var context = ContextOf(englishBase);
         List<string> danger = [], loot = [], special = [], others = [];
@@ -181,13 +185,13 @@ public static partial class TabletRater
             if (w.Special > 0) special.Add(text);
             if (w is { Danger: 0, Loot: 0, Special: 0 }) others.Add(text);
         }
-        return new TabletRating(
+        return new MapRating(
             Level(dangerPoints, 2, 3), danger,
             Level(lootPoints, 2, 4), loot, // 4 = two of the strong mods together
             Level(specialPoints, 1, 2), special,
             gold, others, uses, unknown);
     }
 
-    private static TabletLevel Level(int points, int medium, int high) =>
-        points >= high ? TabletLevel.High : points >= medium ? TabletLevel.Medium : TabletLevel.Low;
+    private static RatingLevel Level(int points, int medium, int high) =>
+        points >= high ? RatingLevel.High : points >= medium ? RatingLevel.Medium : RatingLevel.Low;
 }

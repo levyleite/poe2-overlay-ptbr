@@ -75,7 +75,7 @@ public class PriceBookTests
         var r = new PriceCheckService(data.Parser, data.Indexes, () => book)
             .Check("Classe do Item: Anéis\nRaridade: Raro\nVórtice Sombrio\nAnel de Rubi\n--------\nNível do Item: 80\n");
         Assert.Equal(PriceCheckStatus.NotPriced, r.Status);
-        Assert.Null(r.Tablet);
+        Assert.Null(r.Map);
     }
 
     [Theory]
@@ -89,7 +89,22 @@ public class PriceBookTests
             .Check($"Item Class: Tablet\nRarity: {rarity}\n{name}\n--------\nItem Level: 79\n--------\n{mod}\n");
         Assert.Equal("Ritual Tablet", r.EnglishName);
         Assert.NotNull(r.Trade);
-        Assert.Equal(Poe2Overlay.Domain.Items.TabletLevel.High, r.Tablet?.Special);
+        Assert.Equal(Poe2Overlay.Domain.Items.RatingLevel.High, r.Map?.Special);
+    }
+
+    [Theory]
+    [InlineData("Item Class: Waystones\nRarity: Rare\nForgotten Navigation\nWaystone (Tier 15)\n--------\nRevives Available: 0\nItem Rarity: +42%\nPack Size: +25%\n--------\nItem Level: 79\n--------\nMonsters are Armoured\n-8% maximum Player Resistances\n")]
+    [InlineData("Item Class: Waystones\nRarity: Magic\nArmoured Waystone (Tier 15) of Exposure\n--------\nRevives Available: 0\nItem Rarity: +42%\nPack Size: +25%\n--------\nItem Level: 79\n--------\nMonsters are Armoured\n-8% maximum Player Resistances\n")]
+    [InlineData("Classe do Item: Pedras-guia\nRaridade: Raro\nNome Qualquer\nPedra-guia (Nível 15)\n--------\nRenascimentos Disponíveis: 0\nRaridade de Itens: +42%\nTamanho de Grupos de Monstros: +25%\n--------\nNível do Item: 79\n")]
+    public void Waystone_is_rated_and_searched_by_its_drop_bonuses(string text)
+    {
+        var data = OverlayData.Load();
+        var book = Book();
+        var r = new PriceCheckService(data.Parser, data.Indexes, () => book, data.Stats).Check(text);
+        Assert.Equal("Waystone (Tier 15)", r.EnglishName);
+        Assert.Empty(r.Trade!.Mods);
+        Assert.Equal(new Dictionary<string, int> { ["map_iir"] = 42, ["map_packsize"] = 25 }, r.Trade.MapBonuses);
+        Assert.Equal(Poe2Overlay.Domain.Items.RatingLevel.High, r.Map?.Loot);
     }
 
     [Fact]
@@ -101,7 +116,7 @@ public class PriceBookTests
         var r = new PriceCheckService(data.Parser, data.Indexes, () => book, data.Stats)
             .Check("Classe do Item: Tábua\nRaridade: Normal\nTábua de Ritual\n--------\nNível do Item: 79\n");
         Assert.Equal(0.5, r.UnitDivine);
-        Assert.Null(r.Tablet);
+        Assert.Null(r.Map);
     }
 }
 

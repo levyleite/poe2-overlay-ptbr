@@ -65,7 +65,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- tablets: danger / loot / special rewards, filled in code -->
+                    <!-- tablets and waystones: danger / loot / special rewards, filled in code -->
                     <Grid x:Name="TabletGrid" Margin="14,9,14,2" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />

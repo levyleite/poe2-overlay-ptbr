@@ -37,6 +37,7 @@ internal static class Preview
             "Classe do Item: Anéis\nRaridade: Raro\nVórtice Sombrio\nAnel de Rubi\n--------\nNível do Item: 80\n",
             "Item Class: Tablet\nRarity: Rare\nCyclopean Challenge\nRitual Tablet\n--------\nItem Level: 79\n--------\nAdds Ritual Altars to a Map\n10 uses remaining\n--------\nMonsters have 10% increased Effectiveness\nMap has 30% increased Magic Monsters\nMap has 74% increased chance to contain Shrines\n",
             "Item Class: Tablet\nRarity: Rare\nDread Design\nAbyss Tablet\n--------\nItem Level: 79\n--------\nAdds Abysses to a Map\n7 uses remaining\n--------\nMonsters have 15% increased Effectiveness\n34% increased Gold found in Map\nAbyssal Monsters have 12% increased Effectiveness for each closed Pit, up to 100%\nAbysses in Map have 20% increased chance to lead to an Abyssal Depths\n",
+            "Item Class: Waystones\nRarity: Rare\nForgotten Navigation\nWaystone (Tier 15)\n--------\nMonster Level: 79\nRevives Available: 0\nItem Rarity: +42%\nPack Size: +25%\nMonster Effectiveness: +13%\nWaystone Drop Chance: +110%\n--------\nItem Level: 79\n--------\nMonsters deal 17% of Damage as Extra Chaos\nMonsters have 11% increased Attack, Cast and Movement Speed\nMonsters are Evasive\n-8% maximum Player Resistances\nPlayers have 38% less Recovery Rate of Life and Energy Shield\n",
         ];
         var overlay = new OverlayWindow();
         for (var i = 0; i < samples.Length; i++)
@@ -51,7 +52,7 @@ internal static class Preview
             overlay.HideTooltip();
         }
 
-        var sw = new SettingsWindow(new HotkeyChoice("Ctrl+D", "Ctrl+Shift+D", "Ctrl+Shift+E", "I", true), _ => null)
+        var sw = new SettingsWindow(new HotkeyChoice("Ctrl+D", "Ctrl+Shift+D", "Ctrl+Shift+E", "Ctrl+G", "I", true), _ => null)
         {
             Left = -10000, Top = -10000, ShowActivated = false,
         };

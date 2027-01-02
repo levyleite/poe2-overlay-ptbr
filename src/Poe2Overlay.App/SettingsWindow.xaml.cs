@@ -6,12 +6,12 @@ using Poe2Overlay.Core.Input;
 namespace Poe2Overlay.App;
 
 /// <summary>The hotkeys the user picked, as settings.json strings.</summary>
-internal sealed record HotkeyChoice(string Price, string Inventory, string Expedition, string CloseKey, bool AutoUpdate);
+internal sealed record HotkeyChoice(string Price, string Inventory, string Expedition, string BulkFilter, string CloseKey, bool AutoUpdate);
 
 /// <summary>Small window to rebind the hotkeys. Applying them (RegisterHotKey) is the app's job, through <c>apply</c>.</summary>
 public partial class SettingsWindow : Window
 {
-    private static readonly HotkeyChoice Defaults = new("Ctrl+D", "Ctrl+Shift+D", "Ctrl+Shift+E", "I", true);
+    private static readonly HotkeyChoice Defaults = new("Ctrl+D", "Ctrl+Shift+D", "Ctrl+Shift+E", "Ctrl+G", "I", true);
     private readonly Func<HotkeyChoice, string?> _apply;
     private readonly Dictionary<Button, string> _values = new();
     private Button? _capturing;
@@ -21,7 +21,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         _apply = apply;
         Load(current);
-        foreach (var b in new[] { PriceKey, InventoryKey, ExpeditionKey, CloseKey })
+        foreach (var b in new[] { PriceKey, InventoryKey, ExpeditionKey, BulkFilterKey, CloseKey })
         {
             b.Click += (_, _) => StartCapture(b);
             b.PreviewKeyDown += OnKeyCapture;
@@ -35,6 +35,7 @@ public partial class SettingsWindow : Window
         Set(PriceKey, c.Price);
         Set(InventoryKey, c.Inventory);
         Set(ExpeditionKey, c.Expedition);
+        Set(BulkFilterKey, c.BulkFilter);
         Set(CloseKey, c.CloseKey);
         AutoUpdateBox.IsChecked = c.AutoUpdate;
     }
@@ -118,9 +119,9 @@ public partial class SettingsWindow : Window
     private void OnSave(object sender, RoutedEventArgs e)
     {
         StopCapture();
-        var choice = new HotkeyChoice(_values[PriceKey], _values[InventoryKey], _values[ExpeditionKey], _values[CloseKey],
+        var choice = new HotkeyChoice(_values[PriceKey], _values[InventoryKey], _values[ExpeditionKey], _values[BulkFilterKey], _values[CloseKey],
                                       AutoUpdateBox.IsChecked == true);
-        var combos = new[] { choice.Price, choice.Inventory, choice.Expedition }.Where(s => s.Length > 0).ToList();
+        var combos = new[] { choice.Price, choice.Inventory, choice.Expedition, choice.BulkFilter }.Where(s => s.Length > 0).ToList();
         if (combos.Distinct(StringComparer.OrdinalIgnoreCase).Count() != combos.Count) { ShowError("Duas funções estão com a mesma tecla."); return; }
         foreach (var c in combos)
             if (!KeyboardHotkey.TryParse(c, out _)) { ShowError($"Tecla inválida: {c}"); return; }

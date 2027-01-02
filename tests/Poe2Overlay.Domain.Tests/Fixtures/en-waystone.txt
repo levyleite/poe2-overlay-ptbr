@@ -1,0 +1,17 @@
+Item Class: Waystones
+Rarity: Magic
+Venomous Waystone (Tier 15) of Slowing
+--------
+Monster Level: 79
+Revives Available: 4 (augmented)
+Pack Size: +15% (augmented)
+Waystone Drop Chance: +30% (augmented)
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Venomous" (Tier: 1) }
+Monsters have 31(27-33)% chance to Poison on Hit
+{ Suffix Modifier "of Slowing" (Tier: 1) }
+Players are periodically Cursed with Temporal Chains — Unscalable Value
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
